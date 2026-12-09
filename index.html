@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Dispatch Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warehouse desk — big buttons, clear states, nothing extra.
+   IDEA: a dispatch register; every parcel moves New → Ready → Handed over, and the owner signs off the day.
+   PICTURE: the live work list on each screen.
+   COLOUR/TYPE: ink header, red = action/new, slate = done/scan, amber = waiting approval; Inter.
+   LAYOUT: phone = one column + bottom tab bar; desktop = top tabs, form left + live log right. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f6,#0e161b);--card:light-dark(#fff,#16222a);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#5b6670,#9aa8b2);--line:light-dark(#dde3e7,#273741);
+--red:light-dark(#d7261e,#ff5a4f);--slate:light-dark(#2e6f8e,#6fb3d3);--ok:light-dark(#1d7a46,#5fcf8f);--warn:light-dark(#b26a00,#f0b450);--head:#121a1f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h2{font-size:clamp(21px,3vw,26px);line-height:1.15;margin:0 0 4px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:16px;margin:0 0 10px;font-weight:700}
+.mute{color:var(--mute);font-size:14px}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:46px}
+input:disabled{opacity:.75}
+:focus-visible{outline:3px solid var(--slate);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700;white-space:nowrap}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}.btn.slate{background:var(--slate);border-color:var(--slate);color:#fff}.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.sm{min-height:36px;padding:0 10px;font-size:14px}.btn:disabled{opacity:.5;cursor:default}.btn.full{width:100%}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.s-new{background:color-mix(in srgb,var(--red) 13%,transparent);color:var(--red)}.s-ready{background:color-mix(in srgb,var(--slate) 15%,transparent);color:var(--slate)}
+.s-handed{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.s-return,.s-rto,.s-wait{background:color-mix(in srgb,var(--warn) 17%,transparent);color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--head);color:#fff}
+.bar{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.brand{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px}.tag{background:var(--red);color:#fff;font-size:11px;padding:2px 6px;border-radius:4px}
+.live{font-size:13px;color:#b8c4cb;display:flex;align-items:center;gap:6px}.dot{width:9px;height:9px;border-radius:50%;background:#7b8790;display:inline-block}.dot.on{background:#3fd07f;animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.35}}
+.me{margin-inline-start:auto;display:flex;align-items:center;gap:8px;font-size:14px;color:#b8c4cb}.me select{width:auto;min-width:160px;min-height:40px;background:#1f2b32;color:#fff;border-color:#33434d}
+nav.tabs{max-width:1180px;margin:0 auto;padding:0 10px;display:flex;gap:2px}
+nav.tabs a{display:flex;align-items:center;gap:7px;padding:10px 12px;color:#b8c4cb;text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap;position:relative}
+nav.tabs a svg{width:20px;height:20px;flex:none}nav.tabs a.on{color:#fff;border-color:var(--red)}
+.badge{background:var(--warn);color:#121212;font-size:11px;font-weight:800;border-radius:99px;padding:1px 6px;min-width:18px;text-align:center}.badge.r{background:var(--red);color:#fff}
+@media(max-width:760px){
+  .bar{padding:8px 12px}.me{width:100%;margin:0}.me select{flex:1}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;max-width:none;padding:4px 4px calc(4px + env(safe-area-inset-bottom));background:var(--head);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid #2b3a43;z-index:20}
+  nav.tabs a{flex-direction:column;gap:2px;font-size:11px;padding:6px 2px;border:0;border-radius:8px}nav.tabs a.on{background:#24333c}
+  nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px)}
+  body{padding-bottom:78px}
+}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+#msg{display:none;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px}#msg.err{color:var(--red)}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:92vw;text-align:center}#toast.show{opacity:1}
+@media(min-width:761px){#toast{bottom:24px}}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px}
+.split{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+</style>
+<header class="top">
+  <div class="bar">
+    <div class="brand">Dispatch Desk <span class="tag">V1.1</span></div>
+    <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
+    <label class="me"><span>I am</span><select id="meSel"></select></label>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="#" data-t="owner" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Overview</a>
+    <a href="#" data-t="approve" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Approve<span class="badge" id="nAp" hidden>0</span></a>
+    <a href="#" data-t="pack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Pack<span class="badge r" id="nNew" hidden>0</span></a>
+    <a href="#" data-t="handover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Handover</a>
+    <a href="#" data-t="returns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Return</a>
+    <a href="#" data-t="setup" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M17 8v6M14 11h6"/></svg>Setup</a>
+  </nav>
+</header>
+<div id="toast" role="status"></div>
+
+<main>
+<div id="msg"></div>
+<form id="pinForm" class="card" style="display:none;max-width:440px;margin-bottom:16px">
+  <h3>Owner login</h3>
+  <div style="display:flex;gap:8px"><input id="pinIn" type="password" inputmode="numeric" placeholder="Owner PIN" required><button class="btn red" type="submit">Unlock</button></div>
+</form>
+
+<!-- ============ OVERVIEW (owner) ============ -->
+<style>
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}@media(min-width:900px){.kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--ink);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:clamp(28px,6vw,38px);font-weight:800;line-height:1.05}.kpi span{font-size:13px;color:var(--mute)}
+.kpi.r{border-top-color:var(--red)}.kpi.s{border-top-color:var(--slate)}.kpi.o{border-top-color:var(--ok)}.kpi.w{border-top-color:var(--warn)}
+button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}.chip{flex:none;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:14px}.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:grid;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px 12px;grid-template-columns:minmax(0,1fr) auto}
+.item .t{font-weight:700;word-break:break-word}.item .m{font-size:13px;color:var(--mute)}.item .r{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.item .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.empty{padding:22px;text-align:center;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:12px}
+.bars .b{display:grid;grid-template-columns:7em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:14px;margin:7px 0}.bars .tr{height:12px;background:var(--bg);border-radius:3px;overflow:hidden}.bars .tr i{display:block;height:100%;background:var(--slate)}.bars span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section id="t-owner" hidden>
+  <div class="head"><div><h2>Today at the desk</h2><div class="mute" id="todayTxt"></div></div></div>
+  <div class="kpis">
+    <div class="kpi r"><b id="kNew">0</b><span>New — to pack</span></div>
+    <div class="kpi s"><b id="kReady">0</b><span>Packed &amp; ready</span></div>
+    <div class="kpi o"><b id="kHand">0</b><span>Handed over today</span></div>
+    <div class="kpi"><b id="kRet">0</b><span>Return / RTO today</span></div>
+    <button type="button" class="kpi w" data-go="approve"><b id="kAp">0</b><span>Waiting your approval →</span></button>
+  </div>
+  <div class="split">
+    <div>
+      <h3>Orders</h3>
+      <div class="chips" id="fChips"></div>
+      <input id="fQ" placeholder="Search order ID, SKU, product, worker, AWB" style="margin-bottom:10px">
+      <div class="list" id="oList"></div>
+    </div>
+    <div style="display:grid;gap:14px;align-content:start">
+      <div class="card"><h3>Packed by worker — today</h3><div class="bars" id="wBars"></div></div>
+      <div class="card"><h3>Latest handovers</h3><div class="list" id="ownHand"></div></div>
+      <div class="card"><h3>Latest returns / RTO</h3><div class="list" id="ownRet"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APPROVE (owner) ============ -->
+<style>
+.apbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+@media(max-width:760px){.apbar{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}#apEvery{grid-column:1/-1}}
+.item.ap{grid-template-columns:auto minmax(0,1fr) auto;align-items:start;cursor:pointer}.item.ap input{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--ok)}
+.item.ap .acts{grid-column:2/-1}
+</style>
+<section id="t-approve" hidden>
+  <div class="head"><div><h2>Waiting for your approval</h2><div class="mute">Worker entries go into the Google Sheet only after you approve them.</div></div></div>
+  <div class="chips" id="apChips"></div>
+  <div class="apbar">
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;min-height:46px;padding-inline-end:6px"><input type="checkbox" id="apAll" style="width:22px;height:22px;min-height:0">All</label>
+    <button class="btn ok" type="button" id="apSel" disabled>Approve</button>
+    <button class="btn" type="button" id="apRej" disabled>Reject</button>
+    <button class="btn slate" type="button" id="apEvery">Approve all</button>
+  </div>
+  <div class="list" id="apList"></div>
+</section>
+
+<!-- ============ PACK ============ -->
+<style>
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.oc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:12px;padding:14px}
+.oc .id{font-weight:800;font-size:15px;word-break:break-all}.oc ul{margin:8px 0;padding-left:18px}.oc .meta{font-size:13px;color:var(--mute)}
+.oc .pk{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}.oc.open .pk{display:block}.oc.open .pkb{display:none}
+.dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.dims input{padding:8px;text-align:center}
+.dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mute);text-align:center;margin-bottom:4px}
+</style>
+<section id="t-pack" hidden>
+  <div class="head"><div><h2>New orders to pack</h2><div class="mute">Tap <b>Pack</b> → weight &amp; size (optional) → <b>Ready</b>.</div></div></div>
+  <div class="cards" id="packCards"></div>
+  <h3 style="margin-top:26px">Packed by me today <span class="mute" id="myCount"></span></h3>
+  <div class="list" id="myList"></div>
+</section>
+
+<!-- ============ shared form bits ============ -->
+<style>
+form.card{display:grid;gap:14px;align-content:start}
+label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span{font-weight:400;color:var(--mute)}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.scan{display:flex;gap:8px}.scan input{flex:1}.scanBtn{min-width:92px}.scanBtn.on{background:var(--red);border-color:var(--red)}
+.cam{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:52vh;width:100%}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .aim{position:absolute;left:8%;right:8%;top:30%;bottom:30%;border:3px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.cam .aim::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#ff3b30;animation:sweep 1.6s ease-in-out infinite alternate}@keyframes sweep{from{transform:translateY(-28px)}to{transform:translateY(28px)}}
+.cam .tip{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-size:13px;font-weight:600}
+.camfail{margin-top:8px;font-size:14px}.lnk{color:var(--slate);font-weight:700;text-decoration:underline;cursor:pointer;position:relative}.lnk input{position:absolute;inset:0;opacity:0;width:100%;min-height:0}
+.note{font-size:13px;color:var(--warn);font-weight:600;margin-top:6px}.note:empty{display:none}
+.dt{display:flex;gap:8px}.dt input{flex:1}.liveT{min-width:86px}.liveT.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg label{display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:700;background:var(--card)}.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.seg label:has(input:checked){border-color:var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--card))}
+</style>
+
+<!-- ============ HANDOVER ============ -->
+<section id="t-handover" hidden>
+  <div class="head"><div><h2>Pickup handover</h2><div class="mute">Pickup boy &amp; worker stay filled after Done — just scan the next parcel.</div></div></div>
+  <div class="split">
+    <form class="card" id="hForm" autocomplete="off">
+      <div class="two">
+        <div><label class="f" for="hBoy">Pickup boy name</label><input id="hBoy" required placeholder="e.g. Ramesh (Amazon)"></div>
+        <div><label class="f" for="hWorker">Worker name</label><select id="hWorker" required></select></div>
+      </div>
+      <div><label class="f" for="hTime">Date &amp; time</label><div class="dt"><input id="hTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="hTime">● Live</button></div></div>
+      <div class="scanbox"><label class="f" for="hAwb">AWB number</label>
+        <div class="scan"><input id="hAwb" class="awb" required placeholder="Scan or type AWB"><button type="button" class="btn slate scanBtn">Scan</button></div>
+        <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Keep the barcode inside the box</span></div>
+        <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div>
+        <div class="note" id="hDup"></div></div>
+      <div><label class="f" for="hOrder">Order ID <span>(optional)</span></label><input id="hOrder" placeholder="e.g. 408-1234567-1234567" list="orderList"></div>
+      <button class="btn red full" type="submit" id="hBtn">Done</button>
+    </form>
+    <div><h3>Handovers today <span class="mute" id="hCount"></span></h3><div class="list" id="hList"></div></div>
+  </div>
+</section>
+
+<!-- ============ RETURNS ============ -->
+<section id="t-returns" hidden>
+  <div class="head"><div><h2>Return / RTO received</h2></div></div>
+  <div class="split">
+    <form class="card" id="rForm" autocomplete="off">
+      <div class="seg" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="rType" value="return" checked>Customer return</label>
+        <label><input type="radio" name="rType" value="rto">RTO</label>
+      </div>
+      <div class="scanbox"><label class="f" for="rAwb">AWB number</label>
+        <div class="scan"><input id="rAwb" class="awb" required placeholder="Scan or type AWB"><button type="button" class="btn slate scanBtn">Scan</button></div>
+        <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Keep the barcode inside the box</span></div>
+        <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
+      <div><label class="f" for="rOrder">Order ID <span>(optional)</span></label><input id="rOrder" list="orderList"></div>
+      <div class="two">
+        <div><label class="f" for="rWorker">Received by</label><select id="rWorker" required></select></div>
+        <div><label class="f" for="rCond">Condition</label><select id="rCond"><option>Good — can resell</option><option>Box damaged, item OK</option><option>Item damaged</option><option>Item missing / empty box</option><option>Wrong item received</option></select></div>
+      </div>
+      <div><label class="f" for="rTime">Date &amp; time</label><div class="dt"><input id="rTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="rTime">● Live</button></div></div>
+      <div><label class="f" for="rNote">Notes <span>(optional)</span></label><textarea id="rNote" rows="2"></textarea></div>
+      <button class="btn red full" type="submit" id="rBtn">Done</button>
+    </form>
+    <div><h3>Returns &amp; RTO log</h3><div class="list" id="rList"></div></div>
+  </div>
+</section>
+
+<!-- ============ SETUP (owner) ============ -->
+<section id="t-setup" hidden>
+  <div class="head"><div><h2>Setup</h2><div class="mute">Workers and order upload.</div></div></div>
+  <div class="split">
+    <form class="card" id="wForm" autocomplete="off">
+      <h3>Workers</h3>
+      <div class="mute" style="margin-top:-6px">Names you add here show in “I am”, Handover and Return forms on every phone.</div>
+      <div style="display:flex;gap:8px"><input id="wName" placeholder="Worker name, e.g. Sachin" required><button class="btn slate" type="submit">Add</button></div>
+      <div class="list" id="wList"></div>
+    </form>
+    <div style="display:grid;gap:16px;align-content:start">
+      <form class="card" id="uForm">
+        <h3>Upload Amazon order report</h3>
+        <div class="mute" style="margin-top:-6px">Seller Central → Orders → Order Reports → “Unshipped orders” (.txt), or any CSV with an <b>order-id</b> column. Orders already in the sheet are skipped.</div>
+        <input type="file" id="uFile" accept=".txt,.csv,.tsv,text/plain,text/csv">
+        <textarea id="uPaste" rows="3" placeholder="…or paste the rows here"></textarea>
+        <div id="uPrev" class="mute"></div>
+        <button class="btn red" type="submit" id="uBtn" disabled>Add orders</button>
+      </form>
+      <form class="card" id="mForm" autocomplete="off">
+        <h3>Add one order by hand</h3>
+        <div class="two"><div><label class="f" for="mId">Order ID</label><input id="mId" required></div><div><label class="f" for="mSku">SKU</label><input id="mSku"></div></div>
+        <div class="two"><div><label class="f" for="mProd">Product</label><input id="mProd" required></div><div><label class="f" for="mQty">Qty</label><input id="mQty" type="number" min="1" value="1"></div></div>
+        <button class="btn" type="submit">Add order</button>
+      </form>
+    </div>
+  </div>
+</section>
+<datalist id="orderList"></datalist>
+</main>
+
+<script>
+{
+/* If you host this page outside Apps Script (e.g. GitHub Pages), paste your Web App URL here. */
+const API_URL='https://script.google.com/macros/s/AKfycbyi1ocHZoYaqREWLq4dKAzKQLSG_1hcAm9IsEx_SK6fd_3hz1ePWcwqUzjD0NXBmJEBcg/exec';   // ← apna Apps Script Web App URL (…/exec) yahan paste karo
+const OWNER_MODE=new URLSearchParams(location.search).has('owner');
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GS=window.google&&google.script&&google.script.run;
+const API_OK=GS||/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API_URL);
+const api=(fn,...a)=>GS?new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a))
+  :fetch(API_URL,{method:'POST',body:JSON.stringify({fn,args:a})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j.data});
+const errTxt=e=>String((e&&e.message)||e||'Error').replace(/^(Exception|Error):\s*/,'');
+const KEY={'New':'new','Ready':'ready','Handed Over':'handed','Returned':'return','RTO':'rto'};
+const LBL={new:'New',ready:'Ready',handed:'Handed over',return:'Returned',rto:'RTO'};
+const S={orders:[],hand:[],ret:[],workers:[],pending:[],filter:'all',q:'',v:'',live:false,raw:null};
+let isAdmin=false,pin='',worker='',tab='';
+try{worker=localStorage.getItem('es_worker')||''}catch(e){}
+try{pin=sessionStorage.getItem('es_pin')||''}catch(e){}
+const fmt=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const isToday=t=>!!t&&new Date(t).toDateString()===new Date().toDateString();
+const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const itemsTxt=o=>(o.items||[]).map(i=>`${esc(i.product||i.sku)} ×${esc(i.qty||1)}`).join(', ');
+const dims=o=>{const p=[];if(o.weight)p.push(esc(o.weight)+' kg');if(o.l||o.w||o.h)p.push(`${esc(o.l||'–')}×${esc(o.w||'–')}×${esc(o.h||'–')} cm`);return p.join(' · ')};
+const wait=x=>x.pending?' <span class="pill s-wait">Waiting approval</span>':'';
+const empty=t=>`<div class="empty">${t}</div>`;
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800)};
+const msg=(m,err)=>{const e=$('#msg');e.style.display=m?'block':'none';e.textContent=m||'';e.className=err?'err':''};
+$('#todayTxt').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+
+/* ---------- tabs ---------- */
+function route(t){t=t||tab;const ok=['pack','handover','returns'].concat(isAdmin?['owner','approve','setup']:[]);if(!ok.includes(t))t=isAdmin?'owner':'pack';
+  if(t!==tab)stopScan();tab=t;$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));scrollTo(0,0)}
+$('#tabs').addEventListener('click',e=>{const a=e.target.closest('a[data-t]');if(a){e.preventDefault();route(a.dataset.t)}});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)route(g.dataset.go)});
+
+/* ---------- workers ---------- */
+function workerOpts(sel,val,first){const names=[...S.workers];if(val&&!names.includes(val))names.push(val);
+  sel.innerHTML=`<option value="">${first}</option>`+names.map(n=>`<option${n===val?' selected':''}>${esc(n)}</option>`).join('')}
+function renderWorkers(){workerOpts($('#meSel'),worker,S.workers.length?'Select your name':'No workers yet');
+  workerOpts($('#hWorker'),$('#hWorker').value||worker,'Select worker');workerOpts($('#rWorker'),$('#rWorker').value||worker,'Select worker');
+  $('#wList').innerHTML=S.workers.length?S.workers.map(n=>`<div class="item"><div class="t">${esc(n)}</div><div class="r"><button type="button" class="btn sm" data-delw="${esc(n)}">Remove</button></div></div>`).join(''):empty('No workers yet. Add the first name above.')}
+$('#meSel').addEventListener('change',e=>{worker=e.target.value;try{localStorage.setItem('es_worker',worker)}catch(_){};$('#hWorker').value=worker;$('#rWorker').value=worker;renderPack()});
+
+/* ---------- merge sheet data + pending entries ---------- */
+function merge(d){
+  const orders=d.orders.map(o=>({...o,status:KEY[o.status]||'new'})),by=new Map(orders.map(o=>[o.orderId,o]));
+  const hand=d.hand.slice(),ret=d.ret.slice();
+  for(const p of d.pending){const x=p.data||{};
+    if(p.type==='Packed'){const o=by.get(x.orderId);if(o)Object.assign(o,{status:'ready',packedBy:x.worker,weight:x.weight,l:x.l,w:x.w,h:x.h,readyAt:x.at,pending:true})}
+    else if(p.type==='Handover'){hand.push({...x,pending:true});const o=by.get(x.orderId);if(o)Object.assign(o,{status:'handed',awb:x.awb,pending:true})}
+    else{const ty=p.type==='RTO'?'rto':'return';ret.push({...x,type:ty,pending:true});const o=by.get(x.orderId)||orders.find(q=>q.awb&&q.awb===x.awb);if(o)Object.assign(o,{status:ty,pending:true})}}
+  hand.sort((a,b)=>b.at-a.at);ret.sort((a,b)=>b.at-a.at);
+  Object.assign(S,{orders,hand,ret,workers:d.workers,pending:d.pending,byId:by})}
+
+/* ---------- render ---------- */
+function renderAll(){renderOwner();renderApprove();renderPack();renderHand();renderRet();
+  $('#orderList').innerHTML=S.orders.slice(0,300).map(o=>`<option value="${esc(o.orderId)}">`).join('')}
+function renderOwner(){const O=S.orders;
+  $('#kNew').textContent=O.filter(o=>o.status==='new').length;$('#kReady').textContent=O.filter(o=>o.status==='ready').length;
+  $('#kHand').textContent=S.hand.filter(h=>isToday(h.at)).length;$('#kRet').textContent=S.ret.filter(r=>isToday(r.at)).length;$('#kAp').textContent=S.pending.length;
+  const F=[['all','All'],['new','New'],['ready','Ready'],['handed','Handed over'],['return','Returned'],['rto','RTO']];
+  $('#fChips').innerHTML=F.map(([k,l])=>`<button type="button" class="chip${S.filter===k?' on':''}" data-f="${k}">${l} ${k==='all'?O.length:O.filter(o=>o.status===k).length}</button>`).join('');
+  const q=S.q.toLowerCase(),L=O.filter(o=>(S.filter==='all'||o.status===S.filter)&&(!q||JSON.stringify([o.orderId,o.items,o.packedBy,o.awb]).toLowerCase().includes(q)));
+  $('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}</div><div>${itemsTxt(o)}</div>
+    <div class="m">${[o.packedBy&&'Packed by '+esc(o.packedBy),dims(o),o.awb&&'AWB '+esc(o.awb)].filter(Boolean).join(' · ')}</div></div>
+    <div class="r"><span class="pill s-${esc(o.status)}">${esc(LBL[o.status])}</span>${o.pending?'<span class="pill s-wait">Waiting</span>':''}<span class="m">${fmt(o.updatedAt||o.createdAt)}</span></div>
+    <div class="acts">${o.status!=='new'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
+  const c={};O.filter(o=>o.packedBy&&isToday(o.readyAt)).forEach(o=>c[o.packedBy]=(c[o.packedBy]||0)+1);
+  const e=Object.entries(c).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
+  $('#wBars').innerHTML=e.length?e.map(([n,v])=>`<div class="b"><span>${esc(n)}</span><div class="tr"><i style="width:${v/mx*100}%"></i></div><b>${v}</b></div>`).join(''):'<div class="mute">Nothing packed yet today.</div>';
+  $('#ownHand').innerHTML=S.hand.slice(0,5).map(handRow).join('')||'<div class="mute">None yet.</div>';
+  $('#ownRet').innerHTML=S.ret.slice(0,5).map(retRow).join('')||'<div class="mute">None yet.</div>'}
+const handRow=h=>`<div class="item"><div><div class="t">${esc(h.awb)}${wait(h)}</div><div class="m">${esc(h.pickupBoy)} · by ${esc(h.worker)}${h.orderId?' · '+esc(h.orderId):''}</div></div><div class="r"><span class="m">${fmt(h.time||h.at)}</span></div></div>`;
+const retRow=r=>`<div class="item"><div><div class="t"><span class="pill s-${esc(r.type)}">${r.type==='rto'?'RTO':'Return'}</span> ${esc(r.awb)}${wait(r)}</div><div class="m">${esc(r.condition)} · by ${esc(r.worker)}${r.orderId?' · '+esc(r.orderId):''}${r.notes?' · '+esc(r.notes):''}</div></div><div class="r"><span class="m">${fmt(r.time||r.at)}</span></div></div>`;
+
+/* approvals */
+let apF='all';const apSel=new Set();
+function renderApprove(){const P=S.pending;$('#nAp').textContent=P.length;$('#nAp').hidden=!P.length;
+  for(const id of [...apSel])if(!P.some(p=>p.id===id))apSel.delete(id);
+  const grp=p=>p.type==='Packed'?'Packed':p.type==='Handover'?'Handover':'Return';
+  const F=[['all','All'],['Packed','Packed'],['Handover','Handover'],['Return','Return / RTO']];
+  $('#apChips').innerHTML=F.map(([k,l])=>`<button type="button" class="chip${apF===k?' on':''}" data-apf="${k}">${l} ${k==='all'?P.length:P.filter(p=>grp(p)===k).length}</button>`).join('');
+  const L=P.filter(p=>apF==='all'||grp(p)===apF);
+  $('#apList').innerHTML=L.map(p=>{const x=p.data||{},o=S.byId&&S.byId.get(x.orderId);let t='',m='';
+    if(p.type==='Packed'){t=`<span class="pill s-ready">Packed</span> ${esc(x.orderId)}`;m=[o?itemsTxt(o):'',dims(x)].filter(Boolean).join(' · ')}
+    else if(p.type==='Handover'){t=`<span class="pill s-handed">Handover</span> ${esc(x.awb)}`;m=`Pickup boy ${esc(x.pickupBoy)}${x.orderId?' · Order '+esc(x.orderId):''} · handover ${fmt(x.time)}`}
+    else{t=`<span class="pill s-rto">${esc(p.type)}</span> ${esc(x.awb)}`;m=`${esc(x.condition)}${x.orderId?' · Order '+esc(x.orderId):''}${x.notes?' · '+esc(x.notes):''}`}
+    return `<label class="item ap"><input type="checkbox" data-pid="${esc(p.id)}"${apSel.has(p.id)?' checked':''}><div><div class="t">${t}</div><div class="m">${m}</div></div><div class="r"><b style="font-size:14px">${esc(p.worker||'—')}</b><span class="m">${fmt(p.at)}</span></div></label>`}).join('')||empty('Nothing waiting. All caught up ✓');
+  $('#apAll').checked=L.length>0&&L.every(p=>apSel.has(p.id));$('#apSel').disabled=$('#apRej').disabled=!apSel.size;
+  $('#apSel').textContent=apSel.size?`Approve (${apSel.size})`:'Approve';$('#apEvery').disabled=!P.length;$('#apEvery').textContent=`Approve all (${P.length})`}
+
+function renderPack(){const N=S.orders.filter(o=>o.status==='new').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  $('#nNew').textContent=N.length;$('#nNew').hidden=!N.length;
+  const keep={};$$('.oc.open').forEach(c=>{keep[c.dataset.id]=[...c.querySelectorAll('[data-k]')].map(i=>i.value)});
+  $('#packCards').innerHTML=N.map(o=>`<div class="oc${keep[o.orderId]?' open':''}" data-id="${esc(o.orderId)}"><div class="id">${esc(o.orderId)}</div>
+    <ul>${(o.items||[]).map(i=>`<li>${esc(i.product||i.sku)} <b>×${esc(i.qty||1)}</b>${i.sku?`<br><span class="meta">SKU ${esc(i.sku)}</span>`:''}</li>`).join('')}</ul>
+    <div class="meta">${esc([o.shipLevel,o.city,o.state].filter(Boolean).join(' · '))}</div>
+    <button class="btn full pkb" data-open type="button" style="margin-top:10px">Pack</button>
+    <div class="pk"><div class="dl"><span>Weight kg</span><span>L cm</span><span>W cm</span><span>H cm</span></div>
+      <div class="dims">${['weight','l','w','h'].map((k,i)=>`<input inputmode="decimal" aria-label="${k}" data-k="${k}" value="${esc((keep[o.orderId]||[])[i]||'')}">`).join('')}</div>
+      <div class="mute" style="font-size:12px;margin-top:4px">Optional — leave empty if not measured.</div>
+      <button class="btn red full" type="button" data-ready="${esc(o.orderId)}" style="margin-top:10px">Ready ✓</button></div></div>`).join('')||empty('No new orders right now.');
+  const M=S.orders.filter(o=>worker&&o.packedBy===worker&&isToday(o.readyAt)).sort((a,b)=>b.readyAt-a.readyAt);
+  $('#myCount').textContent=worker?`(${M.length})`:'— pick your name in “I am” at the top';
+  $('#myList').innerHTML=M.map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}${wait(o)}</div><div class="m">${itemsTxt(o)}${dims(o)?' · '+dims(o):''}</div></div><div class="r"><span class="m">${fmt(o.readyAt)}</span></div></div>`).join('')||(worker?empty('Nothing packed by you yet today.'):'')}
+function renderHand(){const T=S.hand.filter(h=>isToday(h.at));$('#hCount').textContent=`(${T.length})`;$('#hList').innerHTML=T.map(handRow).join('')||empty('No handovers today yet.');dupCheck()}
+function renderRet(){$('#rList').innerHTML=S.ret.slice(0,60).map(retRow).join('')||empty('No returns logged.')}
+
+/* ---------- live sync (every 5 s) ---------- */
+let busy=false,again=false;
+async function refresh(force){if(force)S.v='';if(busy){again=true;return}busy=true;
+  try{const d=await api('getData',S.v);if(!S.live){S.live=true;$('#dot').classList.add('on');$('#liveTxt').textContent='Live';msg('')}
+    if(!d.same){S.v=d.v;merge(d);renderWorkers();renderAll()}}
+  catch(e){S.live=false;$('#dot').classList.remove('on');$('#liveTxt').textContent='Reconnecting…'}
+  busy=false;if(again){again=false;refresh()}}
+setInterval(()=>{if(API_OK&&!document.hidden)refresh()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+const needOwner=()=>{if(!isAdmin){toast('Owner PIN needed');return false}return true};
+const findOrder=id=>{id=(id||'').trim();return id?S.orders.find(o=>o.orderId===id):null};
+
+/* ---------- live date & time ---------- */
+const liveOn={hTime:true,rTime:true};
+function tick(){for(const id in liveOn){const i=$('#'+id);if(liveOn[id]){i.value=nowLocal();i.disabled=true}}}
+setInterval(tick,1000);tick();
+$$('[data-live]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.live;liveOn[id]=!liveOn[id];b.classList.toggle('on',liveOn[id]);b.textContent=liveOn[id]?'● Live':'Set Live';
+  const i=$('#'+id);i.disabled=liveOn[id];if(!liveOn[id])i.focus();tick()}));
+const timeOf=id=>liveOn[id]?Date.now():(new Date($('#'+id).value).getTime()||Date.now());
+
+/* ---------- live camera scanner ---------- */
+let zx=null;const loadZX=()=>zx||(zx=new Promise((r,j)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=r;s.onerror=()=>{zx=null;j()};document.head.appendChild(s)}));
+const looksAwb=s=>/^[A-Za-z0-9-]{8,30}$/.test(s);
+const best=codes=>{codes=codes.map(c=>String(c||'').trim()).filter(Boolean);return codes.find(looksAwb)||codes[0]||''};
+const SC={box:null,stream:null,timer:0,zxr:null,ac:null};
+function beep(){try{const a=SC.ac||(SC.ac=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=1100;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch(_){}}
+function gotCode(box,code){const inp=box.querySelector('input.awb');inp.value=code;inp.dispatchEvent(new Event('input'));beep();try{navigator.vibrate&&navigator.vibrate(120)}catch(_){};stopScan();toast('AWB scanned ✓')}
+function stopScan(){const box=SC.box;SC.box=null;clearTimeout(SC.timer);
+  if(SC.zxr){try{SC.zxr.reset()}catch(_){}SC.zxr=null}
+  if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}
+  if(box){const v=box.querySelector('video');try{v.pause()}catch(_){}v.srcObject=null;box.querySelector('.cam').hidden=true;const b=box.querySelector('.scanBtn');b.textContent='Scan';b.classList.remove('on')}}
+async function startScan(box){stopScan();SC.box=box;
+  const btn=box.querySelector('.scanBtn'),cam=box.querySelector('.cam'),video=cam.querySelector('video');
+  btn.textContent='Stop';btn.classList.add('on');cam.hidden=false;box.querySelector('.camfail').hidden=true;
+  try{if(SC.ac&&SC.ac.state==='suspended')SC.ac.resume()}catch(_){}
+  try{
+    let fm=[];if('BarcodeDetector' in window){try{fm=await BarcodeDetector.getSupportedFormats()}catch(_){}}
+    if(fm.length){
+      const det=new BarcodeDetector({formats:fm});
+      SC.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+      if(SC.box!==box){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null;return}
+      video.srcObject=SC.stream;await video.play();
+      const loop=async()=>{if(SC.box!==box)return;try{const c=best((await det.detect(video)).map(r=>r.rawValue));if(c)return gotCode(box,c)}catch(_){}SC.timer=setTimeout(loop,150)};loop();
+    }else{
+      await loadZX();if(SC.box!==box)return;
+      const h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);SC.zxr=new ZXing.BrowserMultiFormatReader(h,250);
+      await SC.zxr.decodeFromConstraints({video:{facingMode:{ideal:'environment'}}},video,res=>{if(res&&SC.box===box){const c=best([res.getText()]);if(c)gotCode(box,c)}});
+    }
+  }catch(e){if(SC.box===box){stopScan();box.querySelector('.camfail').hidden=false;toast('Camera could not start — allow camera or use photo')}}}
+$$('.scanbox').forEach(box=>{
+  box.querySelector('.scanBtn').addEventListener('click',()=>SC.box===box?stopScan():startScan(box));
+  const f=box.querySelector('.camfail input');f.addEventListener('change',async()=>{const file=f.files[0];if(!file)return;
+    try{const c=best(await decodeImage(file));c?gotCode(box,c):toast('No barcode found — type the AWB')}catch(_){toast('Could not read the photo')}f.value=''})});
+async function decodeImage(file){const url=URL.createObjectURL(file);
+  try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+    const sc=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    let codes=[];if('BarcodeDetector' in window){try{codes=(await new BarcodeDetector().detect(c)).map(x=>x.rawValue)}catch(_){}}
+    if(!codes.length){await loadZX();const h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);try{codes=[(await new ZXing.BrowserMultiFormatReader(h).decodeFromImageUrl(c.toDataURL('image/png'))).getText()]}catch(_){}}
+    return codes}finally{URL.revokeObjectURL(url)}}
+
+/* ---------- owner: orders ---------- */
+$('#fChips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){S.filter=b.dataset.f;renderOwner()}});
+$('#fQ').addEventListener('input',e=>{S.q=e.target.value;renderOwner()});
+let armed=null;
+$('#oList').addEventListener('click',async e=>{const r=e.target.closest('[data-reset]'),d=e.target.closest('[data-del]');if(!(r||d)||!needOwner())return;
+  try{if(r){r.disabled=true;await api('resetOrder',pin,r.dataset.reset);toast('Order moved back to New');return refresh(true)}
+    if(armed!==d.dataset.del){armed=d.dataset.del;d.textContent='Tap again to delete';setTimeout(()=>{if(armed===d.dataset.del){armed=null;d.textContent='Delete'}},3000);return}
+    armed=null;d.disabled=true;await api('deleteOrder',pin,d.dataset.del);toast('Order deleted');refresh(true)}catch(err){toast(errTxt(err))}});
+
+/* ---------- owner: approvals ---------- */
+$('#apChips').addEventListener('click',e=>{const b=e.target.closest('[data-apf]');if(b){apF=b.dataset.apf;renderApprove()}});
+$('#apList').addEventListener('change',e=>{const c=e.target.closest('[data-pid]');if(c){c.checked?apSel.add(c.dataset.pid):apSel.delete(c.dataset.pid);renderApprove()}});
+$('#apAll').addEventListener('change',e=>{$$('#apList [data-pid]').forEach(c=>e.target.checked?apSel.add(c.dataset.pid):apSel.delete(c.dataset.pid));renderApprove()});
+async function doApprove(ids,btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Saving to sheet…';
+  try{const r=await api('approve',pin,ids);apSel.clear();toast(`${r.approved} approved → saved in Google Sheet`+(r.notes.length?` · ${r.notes.length} skipped`:''));if(r.notes.length)msg('Skipped: '+r.notes.join(' | '),true);refresh(true)}
+  catch(err){toast(errTxt(err))}btn.textContent=t;btn.disabled=false}
+$('#apSel').addEventListener('click',()=>{if(needOwner()&&apSel.size)doApprove([...apSel],$('#apSel'))});
+let allArmed=false;$('#apEvery').addEventListener('click',()=>{if(!needOwner())return;const b=$('#apEvery');
+  if(!allArmed){allArmed=true;b.textContent='Tap again to approve all';setTimeout(()=>{allArmed=false;renderApprove()},3000);return}allArmed=false;doApprove('all',b)});
+let rejArmed=false;$('#apRej').addEventListener('click',async()=>{if(!needOwner()||!apSel.size)return;const b=$('#apRej');
+  if(!rejArmed){rejArmed=true;b.textContent='Tap again';setTimeout(()=>{rejArmed=false;b.textContent='Reject'},3000);return}
+  rejArmed=false;b.disabled=true;try{const n=await api('reject',pin,[...apSel]);apSel.clear();toast(`${n} rejected`);refresh(true)}catch(err){toast(errTxt(err))}b.textContent='Reject'});
+
+/* ---------- pack ---------- */
+$('#packCards').addEventListener('click',async e=>{const o=e.target.closest('[data-open]');if(o){o.closest('.oc').classList.add('open');o.closest('.oc').querySelector('[data-k]').focus();return}
+  const b=e.target.closest('[data-ready]');if(!b)return;
+  if(!worker){toast('First pick your name in “I am” at the top');$('#meSel').focus();return}
+  const v={};b.closest('.oc').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value);
+  b.disabled=true;b.textContent='Saving…';
+  try{await api('markReady',b.dataset.ready,worker,v);b.closest('.oc').classList.remove('open');toast('Marked Ready ✓ (sent for approval)')}
+  catch(err){b.disabled=false;b.textContent='Ready ✓';toast(errTxt(err))}refresh(true)});
+
+/* ---------- handover ---------- */
+let dupArmed='';
+function dupCheck(){const a=$('#hAwb').value.trim(),d=a&&S.hand.find(h=>h.awb===a);$('#hDup').textContent=d?`Already handed over on ${fmt(d.time||d.at)} to ${d.pickupBoy}.`:''}
+$('#hAwb').addEventListener('input',()=>{dupArmed='';dupCheck()});
+$('#hForm').addEventListener('submit',async e=>{e.preventDefault();
+  const awb=$('#hAwb').value.trim(),oid=$('#hOrder').value.trim();if(!$('#hWorker').value){toast('Select worker name');return}
+  if(S.hand.some(h=>h.awb===awb)&&dupArmed!==awb){dupArmed=awb;toast('Duplicate AWB — press Done again to save anyway');return}
+  const btn=$('#hBtn');btn.disabled=true;btn.textContent='Saving…';stopScan();
+  try{const r=await api('addHandover',{pickupBoy:$('#hBoy').value.trim(),worker:$('#hWorker').value,time:timeOf('hTime'),awb,orderId:oid});
+    toast('Handover saved ✓'+(oid&&!r.matched?' (order ID not in list)':''));$('#hAwb').value='';$('#hOrder').value='';dupArmed='';dupCheck();refresh(true)}
+  catch(err){toast(errTxt(err))}btn.disabled=false;btn.textContent='Done'});
+
+/* ---------- returns ---------- */
+$('#rForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#rWorker').value){toast('Select who received it');return}
+  const type=$('input[name=rType]:checked').value,btn=$('#rBtn');btn.disabled=true;btn.textContent='Saving…';stopScan();
+  try{await api('addReturn',{type,awb:$('#rAwb').value.trim(),orderId:$('#rOrder').value.trim(),worker:$('#rWorker').value,time:timeOf('rTime'),condition:$('#rCond').value,notes:$('#rNote').value.trim()});
+    toast((type==='rto'?'RTO':'Return')+' saved ✓');$('#rAwb').value='';$('#rOrder').value='';$('#rNote').value='';$('#rCond').selectedIndex=0;refresh(true)}
+  catch(err){toast(errTxt(err))}btn.disabled=false;btn.textContent='Done'});
+
+/* ---------- upload ---------- */
+function parse(text){text=text.replace(/^﻿/,'').trim();if(!text)return[];const d=text.split(/\r?\n/)[0].includes('\t')?'\t':',';
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"'&&cell==='')q=true;else if(c===d){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+  row.push(cell);rows.push(row);
+  const H=rows.shift().map(h=>h.trim().toLowerCase().replace(/[_\s]+/g,'-')),col=n=>{for(const x of n){const i=H.indexOf(x);if(i>-1)return i}return -1};
+  const C={id:col(['order-id','amazon-order-id','orderid']),sku:col(['sku','seller-sku','asin']),prod:col(['product-name','title','product','item-name']),qty:col(['quantity-purchased','quantity-to-ship','quantity','qty']),
+    date:col(['purchase-date','order-date']),ship:col(['ship-service-level','shipping-service','ship-service-name']),city:col(['ship-city','city']),state:col(['ship-state','state'])};
+  if(C.id<0)throw new Error('No "order-id" column found in the first line.');
+  const g=new Map(),v=(r,i)=>i>-1?(r[i]||'').trim():'';
+  for(const r of rows){const id=v(r,C.id);if(!id)continue;if(!g.has(id))g.set(id,{orderId:id,purchaseDate:v(r,C.date),shipLevel:v(r,C.ship),city:v(r,C.city),state:v(r,C.state),items:[]});
+    g.get(id).items.push({sku:v(r,C.sku),product:v(r,C.prod),qty:parseInt(v(r,C.qty))||1})}
+  return [...g.values()]}
+let pending=[];
+function preview(text){try{pending=parse(text);$('#uPrev').textContent=pending.length?`${pending.length} orders found (${pending.reduce((a,o)=>a+o.items.length,0)} items).`:''}catch(err){pending=[];$('#uPrev').textContent=err.message}$('#uBtn').disabled=!pending.length}
+$('#uFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f){$('#uPaste').value='';preview(await f.text())}});
+$('#uPaste').addEventListener('input',e=>preview(e.target.value));
+$('#uForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!pending.length)return;const b=$('#uBtn');b.disabled=true;
+  try{let add=0,skip=0;for(let i=0;i<pending.length;i+=200){b.textContent=`Adding ${Math.min(i+200,pending.length)}/${pending.length}…`;const r=await api('addOrders',pin,pending.slice(i,i+200));add+=r.added;skip+=r.skipped}
+    toast(`${add} new orders added, ${skip} skipped`);pending=[];$('#uPrev').textContent='';$('#uFile').value='';$('#uPaste').value='';refresh(true)}catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders'});
+$('#mForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;
+  try{const r=await api('addOrders',pin,[{orderId:$('#mId').value.trim(),items:[{sku:$('#mSku').value.trim(),product:$('#mProd').value.trim(),qty:parseInt($('#mQty').value)||1}]}]);
+    toast(r.added?'Order added':'That order ID already exists');if(r.added)e.target.reset();refresh(true)}catch(err){toast(errTxt(err))}});
+
+/* ---------- owner: workers ---------- */
+$('#wForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;const n=$('#wName').value.trim();if(!n)return;if(S.workers.includes(n)){toast('Already in the list');return}
+  try{await api('addWorker',pin,n);$('#wName').value='';toast(n+' added');refresh(true)}catch(err){toast(errTxt(err))}});
+$('#wList').addEventListener('click',async e=>{const b=e.target.closest('[data-delw]');if(!b||!needOwner())return;b.disabled=true;try{await api('removeWorker',pin,b.dataset.delw);refresh(true)}catch(err){toast(errTxt(err))}});
+
+/* ---------- owner unlock ---------- */
+const pinForm=$('#pinForm');
+function unlock(){isAdmin=true;$$('#tabs a[hidden]').forEach(a=>a.hidden=false);pinForm.style.display='none';route('owner')}
+pinForm.addEventListener('submit',async e=>{e.preventDefault();const p=$('#pinIn').value.trim();
+  try{if(await api('checkPin',p)){pin=p;try{sessionStorage.setItem('es_pin',p)}catch(_){}unlock()}else toast('Wrong PIN')}catch(err){toast(errTxt(err))}});
+
+/* ---------- start ---------- */
+if(!API_OK){msg('Setup pending: paste your Apps Script Web App URL (ending in /exec) into API_URL at the top of the script in index.html.',true);$('#liveTxt').textContent='Not set up'}
+renderWorkers();route();renderAll();
+if(OWNER_MODE){const show=()=>pinForm.style.display='block';pin?api('checkPin',pin).then(ok=>ok?unlock():show()).catch(show):show()}
+if(API_OK)refresh();
+}
+</script>
+</body>
+</html>
