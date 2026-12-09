@@ -170,6 +170,11 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
 .cam .aim::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#ff3b30;animation:sweep 1.6s ease-in-out infinite alternate}@keyframes sweep{from{transform:translateY(-28px)}to{transform:translateY(28px)}}
 .cam .tip{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-size:13px;font-weight:600}
 .camfail{margin-top:8px;font-size:14px}.lnk{color:var(--slate);font-weight:700;text-decoration:underline;cursor:pointer;position:relative}.lnk input{position:absolute;inset:0;opacity:0;width:100%;min-height:0}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.bi{display:grid;grid-template-columns:1.8em minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.bi .n{font-weight:800;color:var(--mute);padding-top:2px}.bi .aw{font-weight:700;word-break:break-all}.bi input{min-height:38px;padding:6px 10px;font-size:15px;margin-top:6px}
+.bi .x{min-height:38px;width:38px;padding:0}.bi.dup{border-color:var(--warn)}.bi .w{font-size:12px;color:var(--warn);font-weight:600}
+.bi.flash{animation:fl 1s}@keyframes fl{from{background:color-mix(in srgb,var(--ok) 30%,transparent)}}
 .note{font-size:13px;color:var(--warn);font-weight:600;margin-top:6px}.note:empty{display:none}
 .dt{display:flex;gap:8px}.dt input{flex:1}.liveT{min-width:86px}.liveT.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg label{display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:700;background:var(--card)}.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.seg label:has(input:checked){border-color:var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--card))}
@@ -177,7 +182,7 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
 
 <!-- ============ HANDOVER ============ -->
 <section id="t-handover" hidden>
-  <div class="head"><div><h2>Pickup handover</h2><div class="mute">Pickup boy &amp; worker stay filled after Done — just scan the next parcel.</div></div></div>
+  <div class="head"><div><h2>Pickup handover</h2><div class="mute">Fill pickup boy &amp; worker once, tap Scan and show every parcel’s AWB. Then Done saves them all.</div></div></div>
   <div class="split">
     <form class="card" id="hForm" autocomplete="off">
       <div class="two">
@@ -185,12 +190,12 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
         <div><label class="f" for="hWorker">Worker name</label><select id="hWorker" required></select></div>
       </div>
       <div><label class="f" for="hTime">Date &amp; time</label><div class="dt"><input id="hTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="hTime">● Live</button></div></div>
-      <div class="scanbox"><label class="f" for="hAwb">AWB number</label>
-        <div class="scan"><input id="hAwb" class="awb" required placeholder="Scan or type AWB"><button type="button" class="btn slate scanBtn">Scan</button></div>
-        <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Keep the barcode inside the box</span></div>
-        <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div>
-        <div class="note" id="hDup"></div></div>
-      <div><label class="f" for="hOrder">Order ID <span>(optional)</span></label><input id="hOrder" placeholder="e.g. 408-1234567-1234567" list="orderList"></div>
+      <div class="scanbox" data-multi><label class="f" for="hAwb">AWB numbers <span>— scan one by one, each one is added to the list</span></label>
+        <div class="scan"><input id="hAwb" class="awb" placeholder="Scan or type AWB + Enter" enterkeyhint="done"><button type="button" class="btn" id="hAdd">Add</button><button type="button" class="btn slate scanBtn">Scan</button></div>
+        <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Show each AWB barcode — it adds automatically</span></div>
+        <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
+      <div><div class="bhead"><b>Parcels in this handover: <span id="hN">0</span></b><button type="button" class="btn sm" id="hClear" hidden>Clear all</button></div>
+        <div class="list" id="hItems"></div></div>
       <button class="btn red full" type="submit" id="hBtn">Done</button>
     </form>
     <div><h3>Handovers today <span class="mute" id="hCount"></span></h3><div class="list" id="hList"></div></div>
@@ -360,7 +365,7 @@ function renderPack(){const N=S.orders.filter(o=>o.status==='new').sort((a,b)=>(
   const M=S.orders.filter(o=>worker&&o.packedBy===worker&&isToday(o.readyAt)).sort((a,b)=>b.readyAt-a.readyAt);
   $('#myCount').textContent=worker?`(${M.length})`:'— pick your name in “I am” at the top';
   $('#myList').innerHTML=M.map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}${wait(o)}</div><div class="m">${itemsTxt(o)}${dims(o)?' · '+dims(o):''}</div></div><div class="r"><span class="m">${fmt(o.readyAt)}</span></div></div>`).join('')||(worker?empty('Nothing packed by you yet today.'):'')}
-function renderHand(){const T=S.hand.filter(h=>isToday(h.at));$('#hCount').textContent=`(${T.length})`;$('#hList').innerHTML=T.map(handRow).join('')||empty('No handovers today yet.');dupCheck()}
+function renderHand(){const T=S.hand.filter(h=>isToday(h.at));$('#hCount').textContent=`(${T.length})`;$('#hList').innerHTML=T.map(handRow).join('')||empty('No handovers today yet.');renderBatch()}
 function renderRet(){$('#rList').innerHTML=S.ret.slice(0,60).map(retRow).join('')||empty('No returns logged.')}
 
 /* ---------- live sync (every 5 s) ---------- */
@@ -389,7 +394,9 @@ const looksAwb=s=>/^[A-Za-z0-9-]{8,30}$/.test(s);
 const best=codes=>{codes=codes.map(c=>String(c||'').trim()).filter(Boolean);return codes.find(looksAwb)||codes[0]||''};
 const SC={box:null,stream:null,timer:0,zxr:null,ac:null};
 function beep(){try{const a=SC.ac||(SC.ac=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=1100;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch(_){}}
-function gotCode(box,code){const inp=box.querySelector('input.awb');inp.value=code;inp.dispatchEvent(new Event('input'));beep();try{navigator.vibrate&&navigator.vibrate(120)}catch(_){};stopScan();toast('AWB scanned ✓')}
+let lastC='',lastT=0;
+function gotCode(box,code){if(box.hasAttribute('data-multi')){const now=Date.now();if(code===lastC&&now-lastT<2500)return false;lastC=code;lastT=now;if(addAwb(code)){beep();try{navigator.vibrate&&navigator.vibrate(80)}catch(_){}}return false}
+  const inp=box.querySelector('input.awb');inp.value=code;inp.dispatchEvent(new Event('input'));beep();try{navigator.vibrate&&navigator.vibrate(120)}catch(_){};stopScan();toast('AWB scanned ✓');return true}
 function stopScan(){const box=SC.box;SC.box=null;clearTimeout(SC.timer);
   if(SC.zxr){try{SC.zxr.reset()}catch(_){}SC.zxr=null}
   if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}
@@ -405,7 +412,7 @@ async function startScan(box){stopScan();SC.box=box;
       SC.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
       if(SC.box!==box){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null;return}
       video.srcObject=SC.stream;await video.play();
-      const loop=async()=>{if(SC.box!==box)return;try{const c=best((await det.detect(video)).map(r=>r.rawValue));if(c)return gotCode(box,c)}catch(_){}SC.timer=setTimeout(loop,150)};loop();
+      const loop=async()=>{if(SC.box!==box)return;try{const c=best((await det.detect(video)).map(r=>r.rawValue));if(c&&gotCode(box,c))return}catch(_){}SC.timer=setTimeout(loop,150)};loop();
     }else{
       await loadZX();if(SC.box!==box)return;
       const h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);SC.zxr=new ZXing.BrowserMultiFormatReader(h,250);
@@ -455,17 +462,31 @@ $('#packCards').addEventListener('click',async e=>{const o=e.target.closest('[da
   try{await api('markReady',b.dataset.ready,worker,v);b.closest('.oc').classList.remove('open');toast('Marked Ready ✓ (sent for approval)')}
   catch(err){b.disabled=false;b.textContent='Ready ✓';toast(errTxt(err))}refresh(true)});
 
-/* ---------- handover ---------- */
-let dupArmed='';
-function dupCheck(){const a=$('#hAwb').value.trim(),d=a&&S.hand.find(h=>h.awb===a);$('#hDup').textContent=d?`Already handed over on ${fmt(d.time||d.at)} to ${d.pickupBoy}.`:''}
-$('#hAwb').addEventListener('input',()=>{dupArmed='';dupCheck()});
-$('#hForm').addEventListener('submit',async e=>{e.preventDefault();
-  const awb=$('#hAwb').value.trim(),oid=$('#hOrder').value.trim();if(!$('#hWorker').value){toast('Select worker name');return}
-  if(S.hand.some(h=>h.awb===awb)&&dupArmed!==awb){dupArmed=awb;toast('Duplicate AWB — press Done again to save anyway');return}
-  const btn=$('#hBtn');btn.disabled=true;btn.textContent='Saving…';stopScan();
-  try{const r=await api('addHandover',{pickupBoy:$('#hBoy').value.trim(),worker:$('#hWorker').value,time:timeOf('hTime'),awb,orderId:oid});
-    toast('Handover saved ✓'+(oid&&!r.matched?' (order ID not in list)':''));$('#hAwb').value='';$('#hOrder').value='';dupArmed='';dupCheck();refresh(true)}
-  catch(err){toast(errTxt(err))}btn.disabled=false;btn.textContent='Done'});
+/* ---------- handover (many AWBs per pickup) ---------- */
+let batch=[],dupArmed='',clrArmed=false;try{batch=JSON.parse(localStorage.getItem('es_batch')||'[]')}catch(_){}
+const saveBatch=()=>{try{localStorage.setItem('es_batch',JSON.stringify(batch))}catch(_){}};
+function renderBatch(flash){$('#hN').textContent=batch.length;$('#hClear').hidden=!batch.length;
+  $('#hItems').innerHTML=batch.map((b,i)=>{const d=S.hand.find(x=>x.awb===b.awb);
+    return `<div class="bi${d?' dup':''}${flash===b.awb?' flash':''}"><span class="n">${batch.length-i}</span><div><div class="aw">${esc(b.awb)}</div>${d?`<div class="w">Already handed over ${fmt(d.time||d.at)}${d.pending?' (waiting approval)':''}</div>`:''}<input placeholder="Order ID (optional)" list="orderList" data-oid="${i}" value="${esc(b.orderId||'')}"></div><button type="button" class="btn x" data-rm="${i}" aria-label="Remove">✕</button></div>`}).join('')||empty('No parcels yet — tap Scan and show each AWB barcode.');
+  const btn=$('#hBtn');if(btn.textContent!=='Saving…'){btn.textContent=batch.length?`Done — save ${batch.length} parcel${batch.length>1?'s':''}`:'Done';btn.disabled=!batch.length}}
+function addAwb(code){code=String(code||'').trim();if(!code)return false;
+  if(batch.some(b=>b.awb===code)){toast('Already in list: '+code);return false}
+  batch.unshift({awb:code,orderId:''});saveBatch();renderBatch(code);toast(`Added #${batch.length}: ${code}`);return true}
+const addTyped=()=>{const i=$('#hAwb');if(addAwb(i.value)){i.value=''}i.focus()};
+$('#hAwb').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTyped()}});
+$('#hAdd').addEventListener('click',addTyped);
+$('#hItems').addEventListener('input',e=>{const t=e.target.closest('[data-oid]');if(t){batch[+t.dataset.oid].orderId=t.value.trim();saveBatch()}});
+$('#hItems').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){batch.splice(+b.dataset.rm,1);saveBatch();renderBatch()}});
+$('#hClear').addEventListener('click',()=>{const b=$('#hClear');if(!clrArmed){clrArmed=true;b.textContent='Tap again to clear';setTimeout(()=>{clrArmed=false;b.textContent='Clear all'},3000);return}
+  clrArmed=false;b.textContent='Clear all';batch=[];saveBatch();renderBatch()});
+$('#hForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#hWorker').value){toast('Select worker name');return}
+  if($('#hAwb').value.trim())addTyped();if(!batch.length){toast('Scan at least one AWB');return}
+  const dups=batch.filter(b=>S.hand.some(x=>x.awb===b.awb)).length,key='d'+batch.length;
+  if(dups&&dupArmed!==key){dupArmed=key;toast(`${dups} AWB already handed over before — press Done again to save anyway`);return}
+  stopScan();const btn=$('#hBtn');btn.disabled=true;btn.textContent='Saving…';
+  try{const r=await api('addHandovers',{pickupBoy:$('#hBoy').value.trim(),worker:$('#hWorker').value,time:timeOf('hTime'),items:batch.slice().reverse()});
+    toast(`${r.saved} parcel${r.saved>1?'s':''} saved ✓ (sent for approval)`);batch=[];saveBatch();dupArmed='';refresh(true)}
+  catch(err){toast(errTxt(err))}btn.textContent='';renderBatch()});
 
 /* ---------- returns ---------- */
 $('#rForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#rWorker').value){toast('Select who received it');return}
