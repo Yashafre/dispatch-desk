@@ -63,7 +63,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.1</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.2</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
   </div>
@@ -73,6 +73,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
     <a href="#" data-t="pack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Pack<span class="badge r" id="nNew" hidden>0</span></a>
     <a href="#" data-t="handover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Handover</a>
     <a href="#" data-t="returns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Return</a>
+    <a href="#" data-t="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V4M21 21V4M3 12h18M3 20h18"/><rect x="6" y="6" width="5" height="6"/><rect x="13" y="14" width="5" height="6"/></svg>Stock<span class="badge r" id="nStock" hidden>0</span></a>
     <a href="#" data-t="setup" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M17 8v6M14 11h6"/></svg>Setup</a>
   </nav>
 </header>
@@ -116,6 +117,7 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
       <div class="list" id="oList"></div>
     </div>
     <div style="display:grid;gap:14px;align-content:start">
+      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Stock alerts</h3><button type="button" class="btn sm" data-go="stock">Open stock →</button></div><div class="list" id="ownStock" style="margin-top:10px"></div></div>
       <div class="card"><h3>Packed by worker — today</h3><div class="bars" id="wBars"></div></div>
       <div class="card"><h3>Latest handovers</h3><div class="list" id="ownHand"></div></div>
       <div class="card"><h3>Latest returns / RTO</h3><div class="list" id="ownRet"></div></div>
@@ -240,6 +242,52 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
   <h3 style="margin-top:24px">Returns &amp; RTO log</h3><div class="list" id="rList"></div>
 </section>
 
+<!-- ============ STOCK ============ -->
+<style>
+.skpi{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}@media(max-width:520px){.skpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.skpi button{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.skpi b{display:block;font-size:22px;font-weight:800;line-height:1.1}.skpi span{font-size:12px;color:var(--mute)}.skpi .o{border-left-color:var(--red)}.skpi .l{border-left-color:var(--warn)}.skpi .i{border-left-color:var(--ok)}.skpi .c{border-left-color:var(--slate)}
+.skpi button.on{outline:2px solid var(--ink)}
+.si{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto}
+.si.ed{border-color:var(--slate);box-shadow:0 0 0 1px var(--slate)}
+.si .t{font-weight:700}.si .m{font-size:13px;color:var(--mute)}.si .q{text-align:right}.si .q b{font-size:24px;font-weight:800;line-height:1}.si .q small{color:var(--mute);margin-left:3px}
+.si .cnt{grid-column:1/-1;display:grid;gap:8px;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+@media(min-width:760px){.si{grid-template-columns:minmax(0,1fr) 110px 380px;align-items:center}.si .cnt{grid-column:auto}}
+.stp{display:flex}.stp button{width:44px;min-height:44px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:700;cursor:pointer}.stp button:first-child{border-radius:10px 0 0 10px}.stp button:last-child{border-radius:0 10px 10px 0}
+.stp input{width:76px;border-radius:0;text-align:center;border-left:0;border-right:0;font-weight:700}
+.si .cnt .nt{grid-column:1/-1;min-height:38px;padding:6px 10px;font-size:15px}
+.st-in{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.st-low{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.st-out{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.stbar{position:sticky;bottom:8px;z-index:6;margin-top:12px;background:var(--head);color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+@media(max-width:760px){.stbar{bottom:84px}}
+.sedit{grid-column:1/-1;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));border-top:1px dashed var(--line);padding-top:10px}
+.sedit label{font-size:12px;color:var(--mute);font-weight:600}.sedit input,.sedit select{min-height:40px;padding:6px 10px;font-size:15px}
+details.add summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}details.add summary::-webkit-details-marker{display:none}details.add summary::after{content:"+";font-size:22px}details.add[open] summary::after{content:"–"}
+</style>
+<section id="t-stock" hidden>
+  <div class="head"><div><h2>Stock</h2><div class="mute">Count each item and enter the quantity you see, or tap <b>Out</b>. Submit sends your count for approval.</div></div></div>
+  <div class="card" id="stOwner" hidden style="margin-bottom:14px">
+    <details class="add" id="stAddBox"><summary>Add items (owner)</summary>
+      <form id="stAdd" autocomplete="off" style="display:grid;gap:10px;margin-top:12px">
+        <div class="two"><div><label class="f" for="sName">Item name</label><input id="sName" required placeholder="e.g. 4 Socket Extension Board"></div><div><label class="f" for="sSku">SKU <span>(optional)</span></label><input id="sSku"></div></div>
+        <div class="two"><div><label class="f" for="sCat">Category <span>(optional)</span></label><input id="sCat" list="catList" placeholder="e.g. Extension boards"></div>
+          <div><label class="f" for="sUnit">Unit</label><select id="sUnit"><option>pcs</option><option>box</option><option>set</option><option>pack</option><option>meter</option><option>kg</option><option>roll</option></select></div></div>
+        <div class="two"><div><label class="f" for="sMin">Low-stock alert at <span>(min qty)</span></label><input id="sMin" type="number" min="0" step="any" placeholder="e.g. 10"></div><div><label class="f" for="sQty">Opening stock</label><input id="sQty" type="number" min="0" step="any" placeholder="0"></div></div>
+        <button class="btn red" type="submit">Add item</button>
+        <label class="f" for="sBulk" style="margin-top:6px">Add many at once <span>— one item per line: Name, SKU, Category, Unit, Min, Opening qty (copy from Excel works)</span></label>
+        <textarea id="sBulk" rows="4" placeholder="4 Socket Extension Board, ELK-EXT4, Extension boards, pcs, 10, 50&#10;8 Way MCB Box, ELK-DB8, Distribution boards, pcs, 5, 20"></textarea>
+        <div class="mute" id="sBulkPrev"></div>
+        <button class="btn" type="button" id="sBulkBtn" disabled>Add all</button>
+      </form>
+    </details>
+  </div>
+  <div class="skpi" id="stKpi"></div>
+  <input id="stQ" placeholder="Search item, SKU or category" style="margin-bottom:10px">
+  <div class="chips" id="stCats"></div>
+  <div class="list" id="stList"></div>
+  <div class="stbar" id="stBar" hidden><span id="stBarTxt"></span><span style="display:flex;gap:8px"><button type="button" class="btn sm" id="stClear" style="background:transparent;color:#fff;border-color:#44535c">Clear</button><button type="button" class="btn red" id="stSubmit">Submit count</button></span></div>
+  <datalist id="catList"></datalist>
+</section>
+
 <!-- ============ SETUP (owner) ============ -->
 <section id="t-setup" hidden>
   <div class="head"><div><h2>Setup</h2><div class="mute">Workers and order upload.</div></div></div>
@@ -274,13 +322,12 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
 <script>
 {
 /* If you host this page outside Apps Script (e.g. GitHub Pages), paste your Web App URL here. */
-const API_URL='https://script.google.com/macros/s/AKfycbyi1ocHZoYaqREWLq4dKAzKQLSG_1hcAm9IsEx_SK6fd_3hz1ePWcwqUzjD0NXBmJEBcg/exec';   // ← apna Apps Script Web App URL (…/exec) yahan paste karo
-const OWNER_MODE=new URLSearchParams(location.search).has('owner');
+const API_URL='https://script.google.com/macros/s/AKfycbyi1ocHZoYaqREWLq4dKAzKQLSG_1hcAm9IsEx_SK6fd_3hz1ePWcwqUzjD0NXBmJEBcg/exec';
+const OWNER_MODE='<?= ownerMode ?>'==='1'||new URLSearchParams(location.search).has('owner');
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GS=window.google&&google.script&&google.script.run;
-const API_OK=GS||/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(API_URL);
 const api=(fn,...a)=>GS?new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a))
   :fetch(API_URL,{method:'POST',body:JSON.stringify({fn,args:a})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j.data});
 const errTxt=e=>String((e&&e.message)||e||'Error').replace(/^(Exception|Error):\s*/,'');
@@ -302,7 +349,7 @@ const msg=(m,err)=>{const e=$('#msg');e.style.display=m?'block':'none';e.textCon
 $('#todayTxt').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
 
 /* ---------- tabs ---------- */
-function route(t){t=t||tab;const ok=['pack','handover','returns'].concat(isAdmin?['owner','approve','setup']:[]);if(!ok.includes(t))t=isAdmin?'owner':'pack';
+function route(t){t=t||tab;const ok=['pack','handover','returns','stock'].concat(isAdmin?['owner','approve','setup']:[]);if(!ok.includes(t))t=isAdmin?'owner':'pack';
   if(t!==tab)stopScan();tab=t;$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));scrollTo(0,0)}
 $('#tabs').addEventListener('click',e=>{const a=e.target.closest('a[data-t]');if(a){e.preventDefault();route(a.dataset.t)}});
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)route(g.dataset.go)});
@@ -324,10 +371,12 @@ function merge(d){
     else if(p.type==='Handover'){hand.push({...x,pending:true});const o=by.get(x.orderId);if(o)Object.assign(o,{status:'handed',awb:x.awb,pending:true})}
     else{const ty=p.type==='RTO'?'rto':'return';ret.push({...x,type:ty,pending:true});const o=by.get(x.orderId)||orders.find(q=>q.awb&&q.awb===x.awb);if(o)Object.assign(o,{status:ty,pending:true})}}
   hand.sort((a,b)=>b.at-a.at);ret.sort((a,b)=>b.at-a.at);
-  Object.assign(S,{orders,hand,ret,workers:d.workers,pending:d.pending,byId:by})}
+  const stock=(d.stock||[]).map(x=>({...x})),sby=new Map(stock.map(x=>[x.id,x]));
+  for(const p of d.pending)if(p.type==='Stock'){const x=p.data||{},it=sby.get(x.id);if(it)Object.assign(it,{pendQty:x.qty,pendBy:x.worker,pendAt:x.at})}
+  Object.assign(S,{orders,hand,ret,workers:d.workers,pending:d.pending,byId:by,stock,sby})}
 
 /* ---------- render ---------- */
-function renderAll(){renderOwner();renderApprove();renderPack();renderHand();renderRet();
+function renderAll(){renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
   $('#orderList').innerHTML=S.orders.slice(0,300).map(o=>`<option value="${esc(o.orderId)}">`).join('')}
 function renderOwner(){const O=S.orders;
   $('#kNew').textContent=O.filter(o=>o.status==='new').length;$('#kReady').textContent=O.filter(o=>o.status==='ready').length;
@@ -347,18 +396,19 @@ function renderOwner(){const O=S.orders;
 const handRow=h=>`<div class="item"><div><div class="t">${esc(h.awb)}${wait(h)}</div><div class="m">${esc(h.pickupBoy)} · by ${esc(h.worker)}${h.orderId?' · '+esc(h.orderId):''}</div></div><div class="r"><span class="m">${fmt(h.time||h.at)}</span></div></div>`;
 const goodId=x=>/^[A-Za-z0-9_-]{10,}$/.test(x);
 const thumbs=ids=>(ids||[]).filter(goodId).length?`<div class="thumbs">${ids.filter(goodId).map((id,i)=>`<a href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener" title="Photo ${i+1}"><img src="https://drive.google.com/thumbnail?id=${id}&sz=w200" alt="Photo ${i+1}" loading="lazy" onerror="this.remove()"></a>`).join('')}</div>`:'';
-const retRow=r=>`<div class="item"><div><div class="t"><span class="pill s-${esc(r.type)}">${r.type==='rto'?'RTO':'Return'}</span> ${esc(r.awb)}${wait(r)}${(r.photos||[]).length?` <span class="m">· ${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div><div class="m">${esc(r.condition)} · by ${esc(r.worker)}${r.orderId?' · '+esc(r.orderId):''}${r.notes?' · '+esc(r.notes):''}</div></div><div class="r"><span class="m">${fmt(r.time||r.at)}</span></div></div>`;
+const retRow=r=>`<div class="item"><div><div class="t"><span class="pill s-${esc(r.type)}">${r.type==='rto'?'RTO':'Return'}</span> ${esc(r.awb)}${wait(r)}${(r.photos||[]).length?` <span class="m">· ${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div><div class="m">${esc(r.condition)} · by ${esc(r.worker)}${r.orderId?' · '+esc(r.orderId):''}${r.notes?' · '+esc(r.notes):''}${isAdmin?thumbs(r.photos):''}</div></div><div class="r"><span class="m">${fmt(r.time||r.at)}</span></div></div>`;
 
 /* approvals */
 let apF='all';const apSel=new Set();
 function renderApprove(){const P=S.pending;$('#nAp').textContent=P.length;$('#nAp').hidden=!P.length;
   for(const id of [...apSel])if(!P.some(p=>p.id===id))apSel.delete(id);
-  const grp=p=>p.type==='Packed'?'Packed':p.type==='Handover'?'Handover':'Return';
-  const F=[['all','All'],['Packed','Packed'],['Handover','Handover'],['Return','Return / RTO']];
+  const grp=p=>p.type==='Packed'?'Packed':p.type==='Handover'?'Handover':p.type==='Stock'?'Stock':'Return';
+  const F=[['all','All'],['Packed','Packed'],['Handover','Handover'],['Return','Return / RTO'],['Stock','Stock']];
   $('#apChips').innerHTML=F.map(([k,l])=>`<button type="button" class="chip${apF===k?' on':''}" data-apf="${k}">${l} ${k==='all'?P.length:P.filter(p=>grp(p)===k).length}</button>`).join('');
   const L=P.filter(p=>apF==='all'||grp(p)===apF);
   $('#apList').innerHTML=L.map(p=>{const x=p.data||{},o=S.byId&&S.byId.get(x.orderId);let t='',m='';
-    if(p.type==='Packed'){t=`<span class="pill s-ready">Packed</span> ${esc(x.orderId)}`;m=[o?itemsTxt(o):'',dims(x)].filter(Boolean).join(' · ')}
+    if(p.type==='Stock'){const ch=(+x.qty)-(+x.old);t=`<span class="pill st-${x.qty<=0?'out':'in'}">Stock</span> ${esc(x.name)}`;m=`${esc(x.old)} → <b>${esc(x.qty)}</b> ${esc(x.unit||'')} (${ch>0?'+':''}${Math.round(ch*1000)/1000})${x.note?' · '+esc(x.note):''}`}
+    else if(p.type==='Packed'){t=`<span class="pill s-ready">Packed</span> ${esc(x.orderId)}`;m=[o?itemsTxt(o):'',dims(x)].filter(Boolean).join(' · ')}
     else if(p.type==='Handover'){t=`<span class="pill s-handed">Handover</span> ${esc(x.awb)}`;m=`Pickup boy ${esc(x.pickupBoy)}${x.orderId?' · Order '+esc(x.orderId):''} · handover ${fmt(x.time)}`}
     else{t=`<span class="pill s-rto">${esc(p.type)}</span> ${esc(x.awb)}`;m=`${esc(x.condition)}${x.orderId?' · Order '+esc(x.orderId):''}${x.notes?' · '+esc(x.notes):''}`+thumbs(x.photos)}
     return `<label class="item ap"><input type="checkbox" data-pid="${esc(p.id)}"${apSel.has(p.id)?' checked':''}><div><div class="t">${t}</div><div class="m">${m}</div></div><div class="r"><b style="font-size:14px">${esc(p.worker||'—')}</b><span class="m">${fmt(p.at)}</span></div></label>`}).join('')||empty('Nothing waiting. All caught up ✓');
@@ -389,7 +439,7 @@ async function refresh(force){if(force)S.v='';if(busy){again=true;return}busy=tr
     if(!d.same){S.v=d.v;merge(d);renderWorkers();renderAll()}}
   catch(e){S.live=false;$('#dot').classList.remove('on');$('#liveTxt').textContent='Reconnecting…'}
   busy=false;if(again){again=false;refresh()}}
-setInterval(()=>{if(API_OK&&!document.hidden)refresh()},5000);
+setInterval(()=>{if(!document.hidden)refresh()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 const needOwner=()=>{if(!isAdmin){toast('Owner PIN needed');return false}return true};
 const findOrder=id=>{id=(id||'').trim();return id?S.orders.find(o=>o.orderId===id):null};
@@ -565,6 +615,81 @@ $('#rForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#rWork
     toast(`${r.saved} parcel${r.saved>1?'s':''} saved ✓ (sent for approval)`);rb=[];saveR();rDupArmed='';refresh(true)}
   catch(err){toast(errTxt(err))}btn.textContent='';renderR()});
 
+/* ---------- stock ---------- */
+const sStat=x=>x.qty<=0?'out':(x.min>0&&x.qty<=x.min)?'low':'in';
+const SLBL={in:'In stock',low:'Low stock',out:'Out of stock'};
+let sdraft={},sF='all',sCat='',sEdit='',sClrArmed=false,stDeferred=false;
+try{sdraft=JSON.parse(localStorage.getItem('es_sdraft')||'{}')}catch(_){sdraft={}}
+const saveSD=()=>{try{localStorage.setItem('es_sdraft',JSON.stringify(sdraft))}catch(_){}};
+const typing=el=>{const a=document.activeElement;return a&&el.contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='file'};
+const n3=v=>Math.round(v*1000)/1000;
+function renderStock(){const box=$('#stList');if(typing(box)){stDeferred=true;return}stDeferred=false;
+  const L=S.stock||[];for(const id in sdraft)if(!S.sby||!S.sby.has(id)){if(S.sby&&S.sby.size)delete sdraft[id]}
+  const c={in:0,low:0,out:0,chk:0};L.forEach(x=>{c[sStat(x)]++;if(!isToday(x.checkedAt)&&!x.pendAt)c.chk++});
+  const out=L.filter(x=>sStat(x)==='out').length,low=L.filter(x=>sStat(x)==='low').length;
+  $('#nStock').textContent=out+low;$('#nStock').hidden=!isAdmin||!(out+low);
+  $('#stKpi').innerHTML=[['all','c',L.length,'All items'],['out','o',c.out,'Out of stock'],['low','l',c.low,'Low stock'],['chk','i',c.chk,'Not checked today']].map(([k,cl,v,l])=>`<button type="button" class="${cl}${sF===k?' on':''}" data-sf="${k}"><b>${v}</b><span>${l}</span></button>`).join('');
+  const cats=[...new Set(L.map(x=>x.cat).filter(Boolean))].sort();
+  $('#stCats').innerHTML=cats.length?['',...cats].map(k=>`<button type="button" class="chip${sCat===k?' on':''}" data-sc="${esc(k)}">${k?esc(k):'All categories'}</button>`).join(''):'';
+  $('#catList').innerHTML=cats.map(k=>`<option value="${esc(k)}">`).join('');
+  const q=$('#stQ').value.trim().toLowerCase();
+  const V=L.filter(x=>(sF==='all'||(sF==='chk'?(!isToday(x.checkedAt)&&!x.pendAt):sStat(x)===sF))&&(!sCat||x.cat===sCat)&&(!q||(x.name+' '+x.sku+' '+x.cat).toLowerCase().includes(q)))
+    .sort((a,b)=>({out:0,low:1,in:2}[sStat(a)]-{out:0,low:1,in:2}[sStat(b)])||a.name.localeCompare(b.name));
+  box.innerHTML=V.map(x=>{const st=sStat(x),d=sdraft[x.id]||{};const ed=sEdit===x.id&&isAdmin;
+    return `<div class="si${d.qty!==undefined&&d.qty!==''?' ed':''}" data-sid="${esc(x.id)}"><div><div class="t">${esc(x.name)}</div>
+      <div class="m">${[x.sku&&'SKU '+esc(x.sku),x.cat&&esc(x.cat),x.min?'Alert at '+esc(x.min):''].filter(Boolean).join(' · ')}</div>
+      <div class="m">${x.checkedAt?`Checked ${fmt(x.checkedAt)} by ${esc(x.checkedBy)}`:'Not checked yet'}${x.pendAt!==undefined?` · <span class="pill s-wait">Waiting: ${esc(x.pendQty)} by ${esc(x.pendBy)}</span>`:''}</div></div>
+      <div class="q"><b>${esc(x.qty)}</b><small>${esc(x.unit)}</small><div><span class="pill st-${st}">${SLBL[st]}</span></div></div>
+      <div class="cnt"><div class="stp"><button type="button" data-dec aria-label="Minus">−</button><input inputmode="decimal" data-cq placeholder="Count" value="${esc(d.qty??'')}" aria-label="Counted quantity"><button type="button" data-inc aria-label="Plus">+</button></div>
+        <button type="button" class="btn sm" data-out style="min-height:44px">Out</button>${isAdmin?`<button type="button" class="btn sm" data-sedit style="min-height:44px">${ed?'Close':'Edit'}</button>`:'<span></span>'}
+        <input class="nt" data-cn placeholder="Note (optional)" value="${esc(d.note||'')}"${d.qty!==undefined&&d.qty!==''?'':' hidden'}></div>
+      ${ed?`<div class="sedit"><div><label>Name</label><input data-e="name" value="${esc(x.name)}"></div><div><label>SKU</label><input data-e="sku" value="${esc(x.sku)}"></div>
+        <div><label>Category</label><input data-e="cat" list="catList" value="${esc(x.cat)}"></div><div><label>Unit</label><input data-e="unit" value="${esc(x.unit)}"></div>
+        <div><label>Alert at (min)</label><input data-e="min" type="number" min="0" step="any" value="${esc(x.min)}"></div><div><label>Set stock directly</label><input data-e="qty" type="number" min="0" step="any" placeholder="${esc(x.qty)}"></div>
+        <div style="display:flex;gap:8px;align-items:end;grid-column:1/-1"><button type="button" class="btn slate" data-esave>Save</button><button type="button" class="btn" data-edel>Delete item</button></div></div>`:''}</div>`}).join('')
+    ||empty(L.length?'No items match.':(isAdmin?'No items yet — add your first item above.':'No items yet. The owner will add them.'));
+  const n=Object.values(sdraft).filter(d=>d.qty!==''&&d.qty!==undefined).length;
+  $('#stBar').hidden=!n;$('#stBarTxt').textContent=`${n} item${n>1?'s':''} counted`;$('#stSubmit').textContent=`Submit count (${n})`;
+  $('#stOwner').hidden=!isAdmin;
+  const al=L.filter(x=>sStat(x)!=='in').sort((a,b)=>a.qty-b.qty);
+  $('#ownStock').innerHTML=al.slice(0,8).map(x=>`<div class="item"><div><div class="t">${esc(x.name)}</div><div class="m">${x.sku?'SKU '+esc(x.sku)+' · ':''}alert at ${esc(x.min)}</div></div><div class="r"><b>${esc(x.qty)} ${esc(x.unit)}</b><span class="pill st-${sStat(x)}">${SLBL[sStat(x)]}</span></div></div>`).join('')
+    +(al.length>8?`<div class="mute">+${al.length-8} more</div>`:'')||`<div class="mute">${L.length?'All items in stock ✓':'No stock items yet.'}</div>`}
+$('#stList').addEventListener('focusout',()=>setTimeout(()=>{if(stDeferred&&!typing($('#stList')))renderStock()},50));
+$('#stKpi').addEventListener('click',e=>{const b=e.target.closest('[data-sf]');if(b){sF=sF===b.dataset.sf&&b.dataset.sf!=='all'?'all':b.dataset.sf;renderStock()}});
+$('#stCats').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b){sCat=b.dataset.sc;renderStock()}});
+$('#stQ').addEventListener('input',renderStock);
+function setCount(id,v){const d=sdraft[id]||(sdraft[id]={qty:'',note:''});d.qty=v;if(v===''&&!d.note)delete sdraft[id];saveSD()}
+$('#stList').addEventListener('input',e=>{const row=e.target.closest('[data-sid]');if(!row)return;const id=row.dataset.sid;
+  if(e.target.matches('[data-cq]')){const v=e.target.value.replace(/[^0-9.]/g,'');if(v!==e.target.value)e.target.value=v;setCount(id,v);row.classList.toggle('ed',v!=='');row.querySelector('[data-cn]').hidden=v==='';updBar()}
+  else if(e.target.matches('[data-cn]')){(sdraft[id]||(sdraft[id]={qty:'',note:''})).note=e.target.value;saveSD()}});
+function updBar(){const n=Object.values(sdraft).filter(d=>d.qty!==''&&d.qty!==undefined).length;$('#stBar').hidden=!n;$('#stBarTxt').textContent=`${n} item${n>1?'s':''} counted`;$('#stSubmit').textContent=`Submit count (${n})`}
+$('#stList').addEventListener('click',async e=>{const row=e.target.closest('[data-sid]');if(!row)return;const id=row.dataset.sid,it=S.sby.get(id);if(!it)return;
+  const inp=row.querySelector('[data-cq]');
+  if(e.target.closest('[data-inc],[data-dec]')){const cur=inp.value===''?(it.pendQty??it.qty):+inp.value;const v=Math.max(0,n3(cur+(e.target.closest('[data-inc]')?1:-1)));inp.value=v;setCount(id,String(v));row.classList.add('ed');row.querySelector('[data-cn]').hidden=false;updBar();return}
+  if(e.target.closest('[data-out]')){inp.value=0;setCount(id,'0');row.classList.add('ed');row.querySelector('[data-cn]').hidden=false;updBar();return}
+  if(e.target.closest('[data-sedit]')){sEdit=sEdit===id?'':id;renderStock();return}
+  if(e.target.closest('[data-esave]')){if(!needOwner())return;const f={};row.querySelectorAll('[data-e]').forEach(i=>f[i.dataset.e]=i.value.trim());if(!f.name){toast('Name is required');return}
+    const b=e.target.closest('[data-esave]');b.disabled=true;b.textContent='Saving…';try{await api('editItem',pin,id,f);sEdit='';toast('Item updated');refresh(true)}catch(err){toast(errTxt(err));b.disabled=false;b.textContent='Save'}return}
+  const del=e.target.closest('[data-edel]');if(del){if(!needOwner())return;if(del.dataset.armed!=='1'){del.dataset.armed='1';del.textContent='Tap again to delete';setTimeout(()=>{del.dataset.armed='';del.textContent='Delete item'},3000);return}
+    del.disabled=true;try{await api('deleteItem',pin,id);sEdit='';delete sdraft[id];saveSD();toast('Item deleted');refresh(true)}catch(err){toast(errTxt(err))}}});
+$('#stClear').addEventListener('click',()=>{const b=$('#stClear');if(!sClrArmed){sClrArmed=true;b.textContent='Tap again';setTimeout(()=>{sClrArmed=false;b.textContent='Clear'},3000);return}sClrArmed=false;b.textContent='Clear';sdraft={};saveSD();renderStock()});
+$('#stSubmit').addEventListener('click',async()=>{if(!worker){toast('First pick your name in “I am” at the top');$('#meSel').focus();return}
+  const items=Object.entries(sdraft).filter(([id,d])=>d.qty!==''&&d.qty!==undefined&&S.sby.has(id)).map(([id,d])=>({id,qty:+d.qty,note:(d.note||'').trim()}));
+  if(!items.length){toast('Enter counted quantity first');return}
+  const b=$('#stSubmit');b.disabled=true;b.textContent='Saving…';
+  try{const r=await api('addStockCheck',{worker,items});sdraft={};saveSD();toast(`${r.saved} item${r.saved>1?'s':''} sent for approval ✓`);refresh(true)}catch(err){toast(errTxt(err))}
+  b.disabled=false;renderStock()});
+$('#stAdd').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;
+  const it={name:$('#sName').value.trim(),sku:$('#sSku').value.trim(),cat:$('#sCat').value.trim(),unit:$('#sUnit').value,min:$('#sMin').value,qty:$('#sQty').value};
+  try{const r=await api('addItems',pin,[it]);if(r.added){toast('Item added');['#sName','#sSku','#sMin','#sQty'].forEach(s=>$(s).value='');$('#sName').focus()}else toast('Item with same name or SKU already exists');refresh(true)}catch(err){toast(errTxt(err))}});
+let sBulk=[];
+$('#sBulk').addEventListener('input',e=>{const lines=e.target.value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  sBulk=lines.map(l=>l.split(l.includes('\t')?'\t':',').map(c=>c.trim().replace(/^"|"$/g,''))).filter(c=>c[0]&&!/^(item\s*)?name$/i.test(c[0]))
+    .map(c=>({name:c[0],sku:c[1]||'',cat:c[2]||'',unit:c[3]||'pcs',min:c[4]||'',qty:c[5]||''}));
+  $('#sBulkPrev').textContent=sBulk.length?`${sBulk.length} items ready to add`:'';$('#sBulkBtn').disabled=!sBulk.length});
+$('#sBulkBtn').addEventListener('click',async()=>{if(!needOwner()||!sBulk.length)return;const b=$('#sBulkBtn');b.disabled=true;b.textContent='Adding…';
+  try{const r=await api('addItems',pin,sBulk);toast(`${r.added} added, ${r.skipped} skipped (same name/SKU)`);sBulk=[];$('#sBulk').value='';$('#sBulkPrev').textContent='';refresh(true)}catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add all'});
+
 /* ---------- upload ---------- */
 function parse(text){text=text.replace(/^﻿/,'').trim();if(!text)return[];const d=text.split(/\r?\n/)[0].includes('\t')?'\t':',';
   const rows=[];let row=[],cell='',q=false;
@@ -597,15 +722,15 @@ $('#wList').addEventListener('click',async e=>{const b=e.target.closest('[data-d
 
 /* ---------- owner unlock ---------- */
 const pinForm=$('#pinForm');
-function unlock(){isAdmin=true;$$('#tabs a[hidden]').forEach(a=>a.hidden=false);pinForm.style.display='none';route('owner')}
+function unlock(){isAdmin=true;$$('#tabs a[hidden]').forEach(a=>a.hidden=false);pinForm.style.display='none';renderAll();route('owner')}
 pinForm.addEventListener('submit',async e=>{e.preventDefault();const p=$('#pinIn').value.trim();
   try{if(await api('checkPin',p)){pin=p;try{sessionStorage.setItem('es_pin',p)}catch(_){}unlock()}else toast('Wrong PIN')}catch(err){toast(errTxt(err))}});
 
 /* ---------- start ---------- */
-if(!API_OK){msg('Setup pending: paste your Apps Script Web App URL (ending in /exec) into API_URL at the top of the script in index.html.',true);$('#liveTxt').textContent='Not set up'}
+if(!GS&&!API_URL)msg('This page must be opened from the Apps Script Web App link (or set API_URL).',true);
 renderWorkers();route();renderAll();
 if(OWNER_MODE){const show=()=>pinForm.style.display='block';pin?api('checkPin',pin).then(ok=>ok?unlock():show()).catch(show):show()}
-if(API_OK)refresh();
+refresh();
 }
 </script>
 </body>
