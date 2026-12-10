@@ -190,7 +190,7 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
         <div><label class="f" for="hWorker">Worker name</label><select id="hWorker" required></select></div>
       </div>
       <div><label class="f" for="hTime">Date &amp; time</label><div class="dt"><input id="hTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="hTime">● Live</button></div></div>
-      <div class="scanbox" data-multi><label class="f" for="hAwb">AWB numbers <span>— scan one by one, each one is added to the list</span></label>
+      <div class="scanbox" data-multi="h"><label class="f" for="hAwb">AWB numbers <span>— scan one by one, each one is added to the list</span></label>
         <div class="scan"><input id="hAwb" class="awb" placeholder="Scan or type AWB + Enter" enterkeyhint="done"><button type="button" class="btn" id="hAdd">Add</button><button type="button" class="btn slate scanBtn">Scan</button></div>
         <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Show each AWB barcode — it adds automatically</span></div>
         <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
@@ -203,29 +203,41 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
 </section>
 
 <!-- ============ RETURNS ============ -->
+<style>
+.ri{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:640px){.ri{grid-template-columns:minmax(0,1fr) 230px}.ri-ph{border-inline-start:1px dashed var(--line);padding-inline-start:10px}}
+.ri.miss{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}.ri.flash{animation:fl 1s}
+.ri-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ri-top .aw{flex:1;font-weight:800;word-break:break-all}.ri-top .n{font-weight:800;color:var(--mute)}
+.ri-f{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.ri-f input,.ri-f select,.ri input{min-height:40px;padding:6px 10px;font-size:15px}
+.tt{min-height:34px;padding:0 10px;border-radius:99px;border:1px solid var(--line);font-weight:700;font-size:13px;cursor:pointer;background:var(--card)}
+.tt.return{color:var(--warn);border-color:var(--warn)}.tt.rto{color:#fff;background:var(--warn);border-color:var(--warn)}
+.ri .x{min-height:34px;width:34px;padding:0}
+.phs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px}@media(min-width:640px){.phs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ph{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line)}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .st{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);text-align:center;padding:2px}.ph .st.err{background:rgba(215,38,30,.75);cursor:pointer}
+.ph .d{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:22px;padding:0;cursor:pointer}
+.phadd{position:relative;overflow:hidden;width:100%}.phadd input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.thumbs a{display:block;width:56px;height:56px;border-radius:6px;overflow:hidden;background:var(--line);font-size:11px;color:var(--slate);text-align:center;line-height:56px}.thumbs img{width:100%;height:100%;object-fit:cover}
+</style>
 <section id="t-returns" hidden>
-  <div class="head"><div><h2>Return / RTO received</h2></div></div>
-  <div class="split">
-    <form class="card" id="rForm" autocomplete="off">
-      <div class="seg" role="radiogroup" aria-label="Type">
+  <div class="head"><div><h2>Return / RTO received</h2><div class="mute">1) Scan every parcel. 2) Open each one, choose its condition and add 1–5 photos. 3) Done saves all.</div></div></div>
+  <form class="card" id="rForm" autocomplete="off">
+    <div class="two">
+      <div><label class="f">Type for next scans <span>(change per parcel below)</span></label><div class="seg" role="radiogroup" aria-label="Type">
         <label><input type="radio" name="rType" value="return" checked>Customer return</label>
-        <label><input type="radio" name="rType" value="rto">RTO</label>
-      </div>
-      <div class="scanbox"><label class="f" for="rAwb">AWB number</label>
-        <div class="scan"><input id="rAwb" class="awb" required placeholder="Scan or type AWB"><button type="button" class="btn slate scanBtn">Scan</button></div>
-        <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Keep the barcode inside the box</span></div>
-        <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
-      <div><label class="f" for="rOrder">Order ID <span>(optional)</span></label><input id="rOrder" list="orderList"></div>
-      <div class="two">
-        <div><label class="f" for="rWorker">Received by</label><select id="rWorker" required></select></div>
-        <div><label class="f" for="rCond">Condition</label><select id="rCond"><option>Good — can resell</option><option>Box damaged, item OK</option><option>Item damaged</option><option>Item missing / empty box</option><option>Wrong item received</option></select></div>
-      </div>
-      <div><label class="f" for="rTime">Date &amp; time</label><div class="dt"><input id="rTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="rTime">● Live</button></div></div>
-      <div><label class="f" for="rNote">Notes <span>(optional)</span></label><textarea id="rNote" rows="2"></textarea></div>
-      <button class="btn red full" type="submit" id="rBtn">Done</button>
-    </form>
-    <div><h3>Returns &amp; RTO log</h3><div class="list" id="rList"></div></div>
-  </div>
+        <label><input type="radio" name="rType" value="rto">RTO</label></div></div>
+      <div><label class="f" for="rWorker">Received by</label><select id="rWorker" required></select></div>
+    </div>
+    <div><label class="f" for="rTime">Date &amp; time</label><div class="dt"><input id="rTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="rTime">● Live</button></div></div>
+    <div class="scanbox" data-multi="r"><label class="f" for="rAwb">AWB numbers <span>— scan one by one, each one is added to the list</span></label>
+      <div class="scan"><input id="rAwb" class="awb" placeholder="Scan or type AWB + Enter" enterkeyhint="done"><button type="button" class="btn" id="rAdd">Add</button><button type="button" class="btn slate scanBtn">Scan</button></div>
+      <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Show each AWB barcode — it adds automatically</span></div>
+      <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
+    <div><div class="bhead"><b>Parcels received: <span id="rN">0</span></b><button type="button" class="btn sm" id="rClear" hidden>Clear all</button></div>
+      <div class="list" id="rItems"></div></div>
+    <button class="btn red full" type="submit" id="rBtn">Done</button>
+  </form>
+  <h3 style="margin-top:24px">Returns &amp; RTO log</h3><div class="list" id="rList"></div>
 </section>
 
 <!-- ============ SETUP (owner) ============ -->
@@ -333,7 +345,9 @@ function renderOwner(){const O=S.orders;
   $('#ownHand').innerHTML=S.hand.slice(0,5).map(handRow).join('')||'<div class="mute">None yet.</div>';
   $('#ownRet').innerHTML=S.ret.slice(0,5).map(retRow).join('')||'<div class="mute">None yet.</div>'}
 const handRow=h=>`<div class="item"><div><div class="t">${esc(h.awb)}${wait(h)}</div><div class="m">${esc(h.pickupBoy)} · by ${esc(h.worker)}${h.orderId?' · '+esc(h.orderId):''}</div></div><div class="r"><span class="m">${fmt(h.time||h.at)}</span></div></div>`;
-const retRow=r=>`<div class="item"><div><div class="t"><span class="pill s-${esc(r.type)}">${r.type==='rto'?'RTO':'Return'}</span> ${esc(r.awb)}${wait(r)}</div><div class="m">${esc(r.condition)} · by ${esc(r.worker)}${r.orderId?' · '+esc(r.orderId):''}${r.notes?' · '+esc(r.notes):''}</div></div><div class="r"><span class="m">${fmt(r.time||r.at)}</span></div></div>`;
+const goodId=x=>/^[A-Za-z0-9_-]{10,}$/.test(x);
+const thumbs=ids=>(ids||[]).filter(goodId).length?`<div class="thumbs">${ids.filter(goodId).map((id,i)=>`<a href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener" title="Photo ${i+1}"><img src="https://drive.google.com/thumbnail?id=${id}&sz=w200" alt="Photo ${i+1}" loading="lazy" onerror="this.remove()"></a>`).join('')}</div>`:'';
+const retRow=r=>`<div class="item"><div><div class="t"><span class="pill s-${esc(r.type)}">${r.type==='rto'?'RTO':'Return'}</span> ${esc(r.awb)}${wait(r)}${(r.photos||[]).length?` <span class="m">· ${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div><div class="m">${esc(r.condition)} · by ${esc(r.worker)}${r.orderId?' · '+esc(r.orderId):''}${r.notes?' · '+esc(r.notes):''}</div></div><div class="r"><span class="m">${fmt(r.time||r.at)}</span></div></div>`;
 
 /* approvals */
 let apF='all';const apSel=new Set();
@@ -346,7 +360,7 @@ function renderApprove(){const P=S.pending;$('#nAp').textContent=P.length;$('#nA
   $('#apList').innerHTML=L.map(p=>{const x=p.data||{},o=S.byId&&S.byId.get(x.orderId);let t='',m='';
     if(p.type==='Packed'){t=`<span class="pill s-ready">Packed</span> ${esc(x.orderId)}`;m=[o?itemsTxt(o):'',dims(x)].filter(Boolean).join(' · ')}
     else if(p.type==='Handover'){t=`<span class="pill s-handed">Handover</span> ${esc(x.awb)}`;m=`Pickup boy ${esc(x.pickupBoy)}${x.orderId?' · Order '+esc(x.orderId):''} · handover ${fmt(x.time)}`}
-    else{t=`<span class="pill s-rto">${esc(p.type)}</span> ${esc(x.awb)}`;m=`${esc(x.condition)}${x.orderId?' · Order '+esc(x.orderId):''}${x.notes?' · '+esc(x.notes):''}`}
+    else{t=`<span class="pill s-rto">${esc(p.type)}</span> ${esc(x.awb)}`;m=`${esc(x.condition)}${x.orderId?' · Order '+esc(x.orderId):''}${x.notes?' · '+esc(x.notes):''}`+thumbs(x.photos)}
     return `<label class="item ap"><input type="checkbox" data-pid="${esc(p.id)}"${apSel.has(p.id)?' checked':''}><div><div class="t">${t}</div><div class="m">${m}</div></div><div class="r"><b style="font-size:14px">${esc(p.worker||'—')}</b><span class="m">${fmt(p.at)}</span></div></label>`}).join('')||empty('Nothing waiting. All caught up ✓');
   $('#apAll').checked=L.length>0&&L.every(p=>apSel.has(p.id));$('#apSel').disabled=$('#apRej').disabled=!apSel.size;
   $('#apSel').textContent=apSel.size?`Approve (${apSel.size})`:'Approve';$('#apEvery').disabled=!P.length;$('#apEvery').textContent=`Approve all (${P.length})`}
@@ -366,7 +380,7 @@ function renderPack(){const N=S.orders.filter(o=>o.status==='new').sort((a,b)=>(
   $('#myCount').textContent=worker?`(${M.length})`:'— pick your name in “I am” at the top';
   $('#myList').innerHTML=M.map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}${wait(o)}</div><div class="m">${itemsTxt(o)}${dims(o)?' · '+dims(o):''}</div></div><div class="r"><span class="m">${fmt(o.readyAt)}</span></div></div>`).join('')||(worker?empty('Nothing packed by you yet today.'):'')}
 function renderHand(){const T=S.hand.filter(h=>isToday(h.at));$('#hCount').textContent=`(${T.length})`;$('#hList').innerHTML=T.map(handRow).join('')||empty('No handovers today yet.');renderBatch()}
-function renderRet(){$('#rList').innerHTML=S.ret.slice(0,60).map(retRow).join('')||empty('No returns logged.')}
+function renderRet(){$('#rList').innerHTML=S.ret.slice(0,60).map(retRow).join('')||empty('No returns logged.');renderR()}
 
 /* ---------- live sync (every 5 s) ---------- */
 let busy=false,again=false;
@@ -395,7 +409,7 @@ const best=codes=>{codes=codes.map(c=>String(c||'').trim()).filter(Boolean);retu
 const SC={box:null,stream:null,timer:0,zxr:null,ac:null};
 function beep(){try{const a=SC.ac||(SC.ac=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=1100;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch(_){}}
 let lastC='',lastT=0;
-function gotCode(box,code){if(box.hasAttribute('data-multi')){const now=Date.now();if(code===lastC&&now-lastT<2500)return false;lastC=code;lastT=now;if(addAwb(code)){beep();try{navigator.vibrate&&navigator.vibrate(80)}catch(_){}}return false}
+function gotCode(box,code){if(box.dataset.multi){const now=Date.now();if(code===lastC&&now-lastT<2500)return false;lastC=code;lastT=now;if((box.dataset.multi==='r'?addR:addAwb)(code)){beep();try{navigator.vibrate&&navigator.vibrate(80)}catch(_){}}return false}
   const inp=box.querySelector('input.awb');inp.value=code;inp.dispatchEvent(new Event('input'));beep();try{navigator.vibrate&&navigator.vibrate(120)}catch(_){};stopScan();toast('AWB scanned ✓');return true}
 function stopScan(){const box=SC.box;SC.box=null;clearTimeout(SC.timer);
   if(SC.zxr){try{SC.zxr.reset()}catch(_){}SC.zxr=null}
@@ -488,12 +502,68 @@ $('#hForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#hWork
     toast(`${r.saved} parcel${r.saved>1?'s':''} saved ✓ (sent for approval)`);batch=[];saveBatch();dupArmed='';refresh(true)}
   catch(err){toast(errTxt(err))}btn.textContent='';renderBatch()});
 
-/* ---------- returns ---------- */
-$('#rForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#rWorker').value){toast('Select who received it');return}
-  const type=$('input[name=rType]:checked').value,btn=$('#rBtn');btn.disabled=true;btn.textContent='Saving…';stopScan();
-  try{await api('addReturn',{type,awb:$('#rAwb').value.trim(),orderId:$('#rOrder').value.trim(),worker:$('#rWorker').value,time:timeOf('rTime'),condition:$('#rCond').value,notes:$('#rNote').value.trim()});
-    toast((type==='rto'?'RTO':'Return')+' saved ✓');$('#rAwb').value='';$('#rOrder').value='';$('#rNote').value='';$('#rCond').selectedIndex=0;refresh(true)}
-  catch(err){toast(errTxt(err))}btn.disabled=false;btn.textContent='Done'});
+/* ---------- returns / RTO (many AWBs, condition + photos per parcel) ---------- */
+const CONDS=['Good — can resell','Box damaged, item OK','Item damaged','Item missing / empty box','Wrong item received','Used / tampered'];
+let rb=[],rDupArmed='',rClrArmed=false;
+try{rb=JSON.parse(localStorage.getItem('es_rbatch')||'[]');rb.forEach(r=>r.photos=(r.photos||[]).filter(p=>p.id))}catch(_){rb=[]}
+const saveR=()=>{try{localStorage.setItem('es_rbatch',JSON.stringify(rb,(k,v)=>k==='data'?undefined:v))}catch(_){}};
+const rType=()=>$('input[name=rType]:checked').value;
+function renderR(flash){$('#rN').textContent=rb.length;$('#rClear').hidden=!rb.length;
+  $('#rItems').innerHTML=rb.map((r,i)=>{const d=S.ret.find(x=>x.awb===r.awb);
+    return `<div class="ri${r.miss&&!r.condition?' miss':''}${flash===r.awb?' flash':''}" data-ri="${i}"><div>
+      <div class="ri-top"><span class="n">${rb.length-i}</span><span class="aw">${esc(r.awb)}</span><button type="button" class="tt ${r.type}" data-rt="${i}" title="Tap to switch">${r.type==='rto'?'RTO':'Return'}</button><button type="button" class="btn x" data-rrm="${i}" aria-label="Remove">✕</button></div>
+      ${d?`<div class="note" style="margin:-4px 0 8px">Already logged ${fmt(d.time||d.at)}${d.pending?' (waiting approval)':''}</div>`:''}
+      <div class="ri-f"><select data-rc="${i}" aria-label="Condition"><option value="">Select condition…</option>${CONDS.map(c=>`<option${c===r.condition?' selected':''}>${esc(c)}</option>`).join('')}</select>
+        <input data-ro="${i}" placeholder="Order ID (optional)" list="orderList" value="${esc(r.orderId||'')}"></div>
+      <input data-rn="${i}" placeholder="Notes (optional)" value="${esc(r.notes||'')}" style="margin-top:6px"></div>
+      <div class="ri-ph"><div class="phs">${r.photos.map((p,j)=>`<div class="ph"><img src="${p.thumb}" alt="">${p.st==='up'?'<span class="st">Uploading…</span>':p.st==='err'?`<span class="st err" data-rretry="${i}:${j}">Failed — tap to retry</span>`:''}<button type="button" class="d" data-rpd="${i}:${j}" aria-label="Remove photo">✕</button></div>`).join('')}</div>
+        ${r.photos.length<5?`<label class="btn sm phadd">+ Photos (${r.photos.length}/5)<input type="file" accept="image/*" multiple data-rp="${i}"></label>`:'<div class="mute" style="font-size:13px">5 of 5 photos added</div>'}</div></div>`}).join('')||empty('No parcels yet — tap Scan and show each AWB barcode.');
+  const btn=$('#rBtn');if(btn.textContent!=='Saving…'){btn.textContent=rb.length?`Done — save ${rb.length} parcel${rb.length>1?'s':''}`:'Done';btn.disabled=!rb.length}}
+function addR(code){code=String(code||'').trim();if(!code)return false;
+  if(rb.some(r=>r.awb===code)){toast('Already in list: '+code);return false}
+  rb.unshift({awb:code,type:rType(),orderId:'',condition:'',notes:'',photos:[]});saveR();renderR(code);toast(`Added #${rb.length}: ${code}`);return true}
+const addRTyped=()=>{const i=$('#rAwb');if(addR(i.value))i.value='';i.focus()};
+$('#rAwb').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addRTyped()}});
+$('#rAdd').addEventListener('click',addRTyped);
+$('#rItems').addEventListener('input',e=>{const t=e.target;let i;
+  if((i=t.dataset.ro)!==undefined)rb[+i].orderId=t.value.trim();
+  else if((i=t.dataset.rn)!==undefined)rb[+i].notes=t.value;
+  else return;saveR()});
+$('#rItems').addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.rc!==undefined){const r=rb[+t.dataset.rc];r.condition=t.value;saveR();t.closest('.ri').classList.toggle('miss',!!r.miss&&!r.condition)}
+  else if(t.dataset.rp!==undefined){addPhotos(rb[+t.dataset.rp],[...t.files]);t.value=''}});
+$('#rItems').addEventListener('click',e=>{const b=e.target.closest('[data-rt],[data-rrm],[data-rpd],[data-rretry]');if(!b)return;
+  if(b.dataset.rt!==undefined){const r=rb[+b.dataset.rt];r.type=r.type==='rto'?'return':'rto'}
+  else if(b.dataset.rrm!==undefined){const r=rb.splice(+b.dataset.rrm,1)[0];r.photos.forEach(p=>p.id&&api('deletePhoto',p.id).catch(()=>{}))}
+  else if(b.dataset.rpd!==undefined){const[i,j]=b.dataset.rpd.split(':').map(Number);const p=rb[i].photos.splice(j,1)[0];if(p&&p.id)api('deletePhoto',p.id).catch(()=>{})}
+  else{const[i,j]=b.dataset.rretry.split(':').map(Number);const p=rb[i].photos[j];if(p&&p.data)upPhoto(rb[i],p);else rb[i].photos.splice(j,1)}
+  saveR();renderR()});
+$('#rClear').addEventListener('click',()=>{const b=$('#rClear');if(!rClrArmed){rClrArmed=true;b.textContent='Tap again to clear';setTimeout(()=>{rClrArmed=false;b.textContent='Clear all'},3000);return}
+  rClrArmed=false;b.textContent='Clear all';rb.forEach(r=>r.photos.forEach(p=>p.id&&api('deletePhoto',p.id).catch(()=>{})));rb=[];saveR();renderR()});
+async function shrink(file,max,q){const url=URL.createObjectURL(file);
+  try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+    const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}finally{URL.revokeObjectURL(url)}}
+async function addPhotos(r,files){const room=5-r.photos.length;if(!room){toast('Max 5 photos per parcel');return}
+  if(files.length>room)toast(`Only ${room} more photo${room>1?'s':''} allowed — extra skipped`);
+  for(const f of files.slice(0,room)){if(!/^image\//.test(f.type)&&f.type)continue;
+    try{const p={k:Math.random().toString(36).slice(2),data:await shrink(f,1600,.75),thumb:await shrink(f,240,.6),id:'',st:'up'};r.photos.push(p);renderR();upPhoto(r,p)}
+    catch(_){toast('Could not read that image')}}}
+async function upPhoto(r,p){p.st='up';renderR();
+  try{const res=await api('uploadPhoto',{awb:r.awb,data:p.data.split(',')[1]});p.id=res.id;p.st='ok';delete p.data}catch(_){p.st='err'}
+  saveR();renderR()}
+$('#rForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#rWorker').value){toast('Select who received the parcels');return}
+  if($('#rAwb').value.trim())addRTyped();if(!rb.length){toast('Scan at least one AWB');return}
+  if(rb.some(r=>r.photos.some(p=>p.st==='up'))){toast('Photos are still uploading — wait a moment');return}
+  if(rb.some(r=>r.photos.some(p=>p.st==='err'))){toast('Some photos failed — tap them to retry, or remove them');return}
+  const miss=rb.filter(r=>!r.condition);
+  if(miss.length){rb.forEach(r=>r.miss=true);saveR();renderR();toast(`Select condition for ${miss.length} parcel${miss.length>1?'s':''}`);const m=$('.ri.miss');m&&m.scrollIntoView({block:'center',behavior:'smooth'});return}
+  const dups=rb.filter(r=>S.ret.some(x=>x.awb===r.awb)).length,key='d'+rb.length;
+  if(dups&&rDupArmed!==key){rDupArmed=key;toast(`${dups} AWB already logged before — press Done again to save anyway`);return}
+  stopScan();const btn=$('#rBtn');btn.disabled=true;btn.textContent='Saving…';
+  try{const r=await api('addReturns',{worker:$('#rWorker').value,time:timeOf('rTime'),items:rb.slice().reverse().map(x=>({type:x.type,awb:x.awb,orderId:x.orderId,condition:x.condition,notes:x.notes.trim(),photos:x.photos.map(p=>p.id)}))});
+    toast(`${r.saved} parcel${r.saved>1?'s':''} saved ✓ (sent for approval)`);rb=[];saveR();rDupArmed='';refresh(true)}
+  catch(err){toast(errTxt(err))}btn.textContent='';renderR()});
 
 /* ---------- upload ---------- */
 function parse(text){text=text.replace(/^﻿/,'').trim();if(!text)return[];const d=text.split(/\r?\n/)[0].includes('\t')?'\t':',';
