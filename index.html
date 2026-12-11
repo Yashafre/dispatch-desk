@@ -63,7 +63,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.2</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.3</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
   </div>
@@ -78,6 +78,8 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
   </nav>
 </header>
 <div id="toast" role="status"></div>
+<div id="zoom" hidden><button type="button" class="zc" aria-label="Close">✕</button><figure><img alt=""><figcaption><div class="ps" id="zSku"></div><div class="pn" id="zName"></div></figcaption></figure></div>
+<input type="file" id="pimgPick" accept="image/*" hidden>
 
 <main>
 <div id="msg"></div>
@@ -148,6 +150,16 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 <style>
 .cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 .oc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:12px;padding:14px}
+.oc.grp{border-left-color:var(--slate)}.cust{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;margin-bottom:8px}.cust b{font-size:14px}
+.ordh{font-size:12px;color:var(--mute);font-weight:700;margin:10px 0 4px;padding-top:8px;border-top:1px dashed var(--line)}.ordh:first-of-type{border-top:0;padding-top:0;margin-top:4px}
+.pi{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:start;padding:6px 0}.pi.noimg{grid-template-columns:minmax(0,1fr)}
+.pim{width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg);padding:0;cursor:zoom-in;display:grid;place-items:center;font-size:10px;color:var(--mute)}
+.pim img{width:100%;height:100%;object-fit:cover}.ps{font-weight:800;font-size:15px;line-height:1.3;word-break:break-word}.pn{font-size:14px;line-height:1.35;margin-top:2px}
+.qmany{color:#fff;background:var(--red);border-radius:6px;padding:0 6px;white-space:nowrap}.lnk2{border:0;background:none;color:var(--slate);font-weight:700;font-size:13px;padding:4px 0 0;cursor:pointer;text-decoration:underline}
+.pi.sm{grid-template-columns:44px minmax(0,1fr);padding:3px 0}.pi.sm .pim{width:44px;height:44px}.pi.sm .ps{font-size:13px}.pi.sm .pn{font-size:13px}
+#zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px}#zoom[hidden]{display:none!important}
+#zoom figure{margin:0;max-width:min(560px,100%);background:var(--card);border-radius:14px;overflow:hidden}#zoom img{display:block;width:100%;max-height:70vh;object-fit:contain;background:#fff}
+#zoom figcaption{padding:12px 14px}#zoom .zc{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:20px;cursor:pointer}
 .oc .id{font-weight:800;font-size:15px;word-break:break-all}.oc ul{margin:8px 0;padding-left:18px}.oc .meta{font-size:13px;color:var(--mute)}
 .oc .pk{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}.oc.open .pk{display:block}.oc.open .pkb{display:none}
 .dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.dims input{padding:8px;text-align:center}
@@ -311,8 +323,15 @@ details.add summary{cursor:pointer;font-weight:700;list-style:none;display:flex;
         <h3>Add one order by hand</h3>
         <div class="two"><div><label class="f" for="mId">Order ID</label><input id="mId" required></div><div><label class="f" for="mSku">SKU</label><input id="mSku"></div></div>
         <div class="two"><div><label class="f" for="mProd">Product</label><input id="mProd" required></div><div><label class="f" for="mQty">Qty</label><input id="mQty" type="number" min="1" value="1"></div></div>
+        <div><label class="f" for="mImg">Product image <span>(optional — helps workers recognise it)</span></label><input id="mImg" type="file" accept="image/*"></div>
         <button class="btn" type="submit">Add order</button>
       </form>
+      <div class="card" id="pCard">
+        <h3>Product images</h3>
+        <div class="mute" style="margin-top:-6px">Add a photo once per SKU — workers then see it on every order of that product.</div>
+        <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><input id="pQ" placeholder="Search SKU or product" style="flex:1;min-width:160px"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600"><input type="checkbox" id="pMiss" style="width:20px;height:20px;min-height:0">Only without image</label></div>
+        <div class="list" id="pList"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -340,7 +359,14 @@ try{pin=sessionStorage.getItem('es_pin')||''}catch(e){}
 const fmt=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const isToday=t=>!!t&&new Date(t).toDateString()===new Date().toDateString();
 const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
-const itemsTxt=o=>(o.items||[]).map(i=>`${esc(i.product||i.sku)} ×${esc(i.qty||1)}`).join(', ');
+const itemsTxt=o=>(o.items||[]).map(i=>`${i.sku?'('+esc(i.sku)+') ':''}${esc(i.product||'')} ×${esc(i.qty||1)}`).join(', ');
+const IMGOK=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+const pkey=i=>String(i.sku||i.product||'').trim();
+const pimg=i=>{const m=S.pimg;if(!m)return '';const v=(i.sku&&m.get(String(i.sku).trim()))||(i.product&&m.get(String(i.product).trim()))||'';return IMGOK.test(v)?v:''};
+function itemBlock(i,sm){const img=pimg(i),q=+i.qty||1,show=img||isAdmin;
+  return `<div class="pi${sm?' sm':''}${show?'':' noimg'}">${show?`<button type="button" class="pim" data-zoom="${esc(pkey(i))}" data-zs="${esc(i.sku||'')}" data-zn="${esc(i.product||'')}">${img?`<img src="${img}" alt="">`:'No image'}</button>`:''}
+    <div><div class="ps">( ${esc(i.sku||'No SKU')} ) <span class="${q>1?'qmany':''}">(Qty: ${esc(q)})</span></div><div class="pn">${esc(i.product||'')}</div>
+    ${isAdmin?`<button type="button" class="lnk2" data-pimg="${esc(pkey(i))}" data-pname="${esc(i.product||'')}">${img?'Change image':'+ Add image'}</button>`:''}</div></div>`}
 const dims=o=>{const p=[];if(o.weight)p.push(esc(o.weight)+' kg');if(o.l||o.w||o.h)p.push(`${esc(o.l||'–')}×${esc(o.w||'–')}×${esc(o.h||'–')} cm`);return p.join(' · ')};
 const wait=x=>x.pending?' <span class="pill s-wait">Waiting approval</span>':'';
 const empty=t=>`<div class="empty">${t}</div>`;
@@ -376,7 +402,8 @@ function merge(d){
   Object.assign(S,{orders,hand,ret,workers:d.workers,pending:d.pending,byId:by,stock,sby})}
 
 /* ---------- render ---------- */
-function renderAll(){renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
+let packDeferred=false;
+function renderAll(){renderProducts();renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
   $('#orderList').innerHTML=S.orders.slice(0,300).map(o=>`<option value="${esc(o.orderId)}">`).join('')}
 function renderOwner(){const O=S.orders;
   $('#kNew').textContent=O.filter(o=>o.status==='new').length;$('#kReady').textContent=O.filter(o=>o.status==='ready').length;
@@ -384,7 +411,7 @@ function renderOwner(){const O=S.orders;
   const F=[['all','All'],['new','New'],['ready','Ready'],['handed','Handed over'],['return','Returned'],['rto','RTO']];
   $('#fChips').innerHTML=F.map(([k,l])=>`<button type="button" class="chip${S.filter===k?' on':''}" data-f="${k}">${l} ${k==='all'?O.length:O.filter(o=>o.status===k).length}</button>`).join('');
   const q=S.q.toLowerCase(),L=O.filter(o=>(S.filter==='all'||o.status===S.filter)&&(!q||JSON.stringify([o.orderId,o.items,o.packedBy,o.awb]).toLowerCase().includes(q)));
-  $('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}</div><div>${itemsTxt(o)}</div>
+  $('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}</div>${o.customer?`<div class="m">${esc(o.customer)}${o.pin?' · '+esc(o.pin):''}</div>`:''}<div>${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div>
     <div class="m">${[o.packedBy&&'Packed by '+esc(o.packedBy),dims(o),o.awb&&'AWB '+esc(o.awb)].filter(Boolean).join(' · ')}</div></div>
     <div class="r"><span class="pill s-${esc(o.status)}">${esc(LBL[o.status])}</span>${o.pending?'<span class="pill s-wait">Waiting</span>':''}<span class="m">${fmt(o.updatedAt||o.createdAt)}</span></div>
     <div class="acts">${o.status!=='new'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
@@ -415,17 +442,22 @@ function renderApprove(){const P=S.pending;$('#nAp').textContent=P.length;$('#nA
   $('#apAll').checked=L.length>0&&L.every(p=>apSel.has(p.id));$('#apSel').disabled=$('#apRej').disabled=!apSel.size;
   $('#apSel').textContent=apSel.size?`Approve (${apSel.size})`:'Approve';$('#apEvery').disabled=!P.length;$('#apEvery').textContent=`Approve all (${P.length})`}
 
-function renderPack(){const N=S.orders.filter(o=>o.status==='new').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-  $('#nNew').textContent=N.length;$('#nNew').hidden=!N.length;
+function packGroups(){const N=S.orders.filter(o=>o.status==='new').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)),g=new Map();
+  for(const o of N){const k=o.ckey?'c:'+o.ckey:'o:'+o.orderId;if(!g.has(k))g.set(k,[]);g.get(k).push(o)}return [...g.entries()]}
+function renderPack(){const G=packGroups();
+  $('#nNew').textContent=G.length;$('#nNew').hidden=!G.length;
+  if(typing($('#packCards'))){packDeferred=true;return}packDeferred=false;
   const keep={};$$('.oc.open').forEach(c=>{keep[c.dataset.id]=[...c.querySelectorAll('[data-k]')].map(i=>i.value)});
-  $('#packCards').innerHTML=N.map(o=>`<div class="oc${keep[o.orderId]?' open':''}" data-id="${esc(o.orderId)}"><div class="id">${esc(o.orderId)}</div>
-    <ul>${(o.items||[]).map(i=>`<li>${esc(i.product||i.sku)} <b>×${esc(i.qty||1)}</b>${i.sku?`<br><span class="meta">SKU ${esc(i.sku)}</span>`:''}</li>`).join('')}</ul>
-    <div class="meta">${esc([o.shipLevel,o.city,o.state].filter(Boolean).join(' · '))}</div>
+  $('#packCards').innerHTML=G.map(([k,os])=>{const o=os[0],many=os.length>1,nItems=os.reduce((a,x)=>a+(x.items||[]).reduce((b,i)=>b+(+i.qty||1),0),0);
+    return `<div class="oc${many?' grp':''}${keep[k]?' open':''}" data-id="${esc(k)}">
+    ${o.customer||many?`<div class="cust">${o.customer?`<b>${esc(o.customer)}</b>`:''}${o.pin?`<span class="mute">${esc(o.pin)}</span>`:''}${many?`<span class="pill s-ready">${os.length} orders · pack together</span>`:''}</div>`:''}
+    ${os.map(x=>`<div class="ordh">Order ${esc(x.orderId)}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
+    <div class="meta" style="margin-top:6px">${esc([o.shipLevel,o.city,o.state].filter(Boolean).join(' · '))}${nItems>1?` · <b>${nItems} pieces total</b>`:''}</div>
     <button class="btn full pkb" data-open type="button" style="margin-top:10px">Pack</button>
     <div class="pk"><div class="dl"><span>Weight kg</span><span>L cm</span><span>W cm</span><span>H cm</span></div>
-      <div class="dims">${['weight','l','w','h'].map((k,i)=>`<input inputmode="decimal" aria-label="${k}" data-k="${k}" value="${esc((keep[o.orderId]||[])[i]||'')}">`).join('')}</div>
+      <div class="dims">${['weight','l','w','h'].map((n,i)=>`<input inputmode="decimal" aria-label="${n}" data-k="${n}" value="${esc((keep[k]||[])[i]||'')}">`).join('')}</div>
       <div class="mute" style="font-size:12px;margin-top:4px">Optional — leave empty if not measured.</div>
-      <button class="btn red full" type="button" data-ready="${esc(o.orderId)}" style="margin-top:10px">Ready ✓</button></div></div>`).join('')||empty('No new orders right now.');
+      <button class="btn red full" type="button" data-ready="${esc(os.map(x=>x.orderId).join('|'))}" style="margin-top:10px">Ready ✓${many?` (${os.length} orders)`:''}</button></div></div>`}).join('')||empty('No new orders right now.');
   const M=S.orders.filter(o=>worker&&o.packedBy===worker&&isToday(o.readyAt)).sort((a,b)=>b.readyAt-a.readyAt);
   $('#myCount').textContent=worker?`(${M.length})`:'— pick your name in “I am” at the top';
   $('#myList').innerHTML=M.map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}${wait(o)}</div><div class="m">${itemsTxt(o)}${dims(o)?' · '+dims(o):''}</div></div><div class="r"><span class="m">${fmt(o.readyAt)}</span></div></div>`).join('')||(worker?empty('Nothing packed by you yet today.'):'')}
@@ -436,7 +468,7 @@ function renderRet(){$('#rList').innerHTML=S.ret.slice(0,60).map(retRow).join(''
 let busy=false,again=false;
 async function refresh(force){if(force)S.v='';if(busy){again=true;return}busy=true;
   try{const d=await api('getData',S.v);if(!S.live){S.live=true;$('#dot').classList.add('on');$('#liveTxt').textContent='Live';msg('')}
-    if(!d.same){S.v=d.v;merge(d);renderWorkers();renderAll()}}
+    if(!d.same){S.v=d.v;merge(d);renderWorkers();renderAll();if(d.pv!==S.pv)loadProducts(d.pv)}}
   catch(e){S.live=false;$('#dot').classList.remove('on');$('#liveTxt').textContent='Reconnecting…'}
   busy=false;if(again){again=false;refresh()}}
 setInterval(()=>{if(!document.hidden)refresh()},5000);
@@ -523,7 +555,7 @@ $('#packCards').addEventListener('click',async e=>{const o=e.target.closest('[da
   if(!worker){toast('First pick your name in “I am” at the top');$('#meSel').focus();return}
   const v={};b.closest('.oc').querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value);
   b.disabled=true;b.textContent='Saving…';
-  try{await api('markReady',b.dataset.ready,worker,v);b.closest('.oc').classList.remove('open');toast('Marked Ready ✓ (sent for approval)')}
+  try{const ids=b.dataset.ready.split('|');await api('markReadyMany',ids,worker,v);b.closest('.oc').classList.remove('open');toast(`Marked Ready ✓${ids.length>1?' — '+ids.length+' orders':''} (sent for approval)`)}
   catch(err){b.disabled=false;b.textContent='Ready ✓';toast(errTxt(err))}refresh(true)});
 
 /* ---------- handover (many AWBs per pickup) ---------- */
@@ -654,6 +686,7 @@ function renderStock(){const box=$('#stList');if(typing(box)){stDeferred=true;re
   const al=L.filter(x=>sStat(x)!=='in').sort((a,b)=>a.qty-b.qty);
   $('#ownStock').innerHTML=al.slice(0,8).map(x=>`<div class="item"><div><div class="t">${esc(x.name)}</div><div class="m">${x.sku?'SKU '+esc(x.sku)+' · ':''}alert at ${esc(x.min)}</div></div><div class="r"><b>${esc(x.qty)} ${esc(x.unit)}</b><span class="pill st-${sStat(x)}">${SLBL[sStat(x)]}</span></div></div>`).join('')
     +(al.length>8?`<div class="mute">+${al.length-8} more</div>`:'')||`<div class="mute">${L.length?'All items in stock ✓':'No stock items yet.'}</div>`}
+$('#packCards').addEventListener('focusout',()=>setTimeout(()=>{if(packDeferred&&!typing($('#packCards')))renderPack()},50));
 $('#stList').addEventListener('focusout',()=>setTimeout(()=>{if(stDeferred&&!typing($('#stList')))renderStock()},50));
 $('#stKpi').addEventListener('click',e=>{const b=e.target.closest('[data-sf]');if(b){sF=sF===b.dataset.sf&&b.dataset.sf!=='all'?'all':b.dataset.sf;renderStock()}});
 $('#stCats').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b){sCat=b.dataset.sc;renderStock()}});
@@ -698,10 +731,12 @@ function parse(text){text=text.replace(/^﻿/,'').trim();if(!text)return[];const
   row.push(cell);rows.push(row);
   const H=rows.shift().map(h=>h.trim().toLowerCase().replace(/[_\s]+/g,'-')),col=n=>{for(const x of n){const i=H.indexOf(x);if(i>-1)return i}return -1};
   const C={id:col(['order-id','amazon-order-id','orderid']),sku:col(['sku','seller-sku','asin']),prod:col(['product-name','title','product','item-name']),qty:col(['quantity-purchased','quantity-to-ship','quantity','qty']),
-    date:col(['purchase-date','order-date']),ship:col(['ship-service-level','shipping-service','ship-service-name']),city:col(['ship-city','city']),state:col(['ship-state','state'])};
+    date:col(['purchase-date','order-date']),ship:col(['ship-service-level','shipping-service','ship-service-name']),city:col(['ship-city','city']),state:col(['ship-state','state']),
+    cust:col(['recipient-name','buyer-name','customer-name','ship-to-name','customer']),pin:col(['ship-postal-code','pincode','postal-code','pin-code']),addr:col(['ship-address-1','address-1','address','ship-address'])};
   if(C.id<0)throw new Error('No "order-id" column found in the first line.');
   const g=new Map(),v=(r,i)=>i>-1?(r[i]||'').trim():'';
-  for(const r of rows){const id=v(r,C.id);if(!id)continue;if(!g.has(id))g.set(id,{orderId:id,purchaseDate:v(r,C.date),shipLevel:v(r,C.ship),city:v(r,C.city),state:v(r,C.state),items:[]});
+  for(const r of rows){const id=v(r,C.id);if(!id)continue;if(!g.has(id)){const cu=v(r,C.cust),pn=v(r,C.pin),ad=v(r,C.addr),nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+      g.set(id,{orderId:id,purchaseDate:v(r,C.date),shipLevel:v(r,C.ship),city:v(r,C.city),state:v(r,C.state),customer:cu,pin:pn,ckey:(cu||ad)?[nz(cu),nz(pn),nz(ad).slice(0,30)].join('|'):'',items:[]})}
     g.get(id).items.push({sku:v(r,C.sku),product:v(r,C.prod),qty:parseInt(v(r,C.qty))||1})}
   return [...g.values()]}
 let pending=[];
@@ -712,8 +747,34 @@ $('#uForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner
   try{let add=0,skip=0;for(let i=0;i<pending.length;i+=200){b.textContent=`Adding ${Math.min(i+200,pending.length)}/${pending.length}…`;const r=await api('addOrders',pin,pending.slice(i,i+200));add+=r.added;skip+=r.skipped}
     toast(`${add} new orders added, ${skip} skipped`);pending=[];$('#uPrev').textContent='';$('#uFile').value='';$('#uPaste').value='';refresh(true)}catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders'});
 $('#mForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;
-  try{const r=await api('addOrders',pin,[{orderId:$('#mId').value.trim(),items:[{sku:$('#mSku').value.trim(),product:$('#mProd').value.trim(),qty:parseInt($('#mQty').value)||1}]}]);
-    toast(r.added?'Order added':'That order ID already exists');if(r.added)e.target.reset();refresh(true)}catch(err){toast(errTxt(err))}});
+  const sku=$('#mSku').value.trim(),prod=$('#mProd').value.trim(),f=$('#mImg').files[0];
+  try{const r=await api('addOrders',pin,[{orderId:$('#mId').value.trim(),items:[{sku,product:prod,qty:parseInt($('#mQty').value)||1}]}]);
+    toast(r.added?'Order added':'That order ID already exists');if(f)await savePimg(sku||prod,prod,f);if(r.added)e.target.reset();refresh(true)}catch(err){toast(errTxt(err))}});
+
+/* ---------- product images ---------- */
+let pickFor=null;
+async function loadProducts(pv){try{const L=await api('getProducts');S.pimg=new Map(L.filter(x=>IMGOK.test(x.img)).map(x=>[x.key,x.img]));S.pnames=new Map(L.map(x=>[x.key,x.name]));S.pv=pv;renderAll();renderProducts()}catch(_){}}
+async function smallJpeg(file){for(const [mx,q] of [[520,.72],[440,.65],[360,.6],[300,.55]]){const d=await shrink(file,mx,q);if(d.length<48000)return d}throw new Error('Image too large')}
+async function savePimg(key,name,file){if(!key){toast('Add SKU or product name first');return}
+  toast('Uploading image…');try{const img=await smallJpeg(file);await api('setProductImage',pin,{key,name,img});if(!S.pimg)S.pimg=new Map();S.pimg.set(key,img);renderAll();renderProducts();toast('Image saved ✓ — workers will see it')}
+  catch(err){toast(errTxt(err))}}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-pimg]');if(a){if(!needOwner())return;pickFor={key:a.dataset.pimg,name:a.dataset.pname||''};$('#pimgPick').value='';$('#pimgPick').click();return}
+  const z=e.target.closest('[data-zoom]');if(z){const img=pimg({sku:z.dataset.zs,product:z.dataset.zn});
+    if(!img){if(isAdmin){pickFor={key:z.dataset.zoom,name:z.dataset.zn};$('#pimgPick').value='';$('#pimgPick').click()}return}
+    $('#zoom img').src=img;$('#zSku').textContent='( '+(z.dataset.zs||'No SKU')+' )';$('#zName').textContent=z.dataset.zn;$('#zoom').hidden=false;return}
+  if(e.target.closest('#zoom .zc')||e.target.id==='zoom')$('#zoom').hidden=true;
+  const r=e.target.closest('[data-prm]');if(r&&needOwner()){if(r.dataset.armed!=='1'){r.dataset.armed='1';r.textContent='Tap again';setTimeout(()=>{r.dataset.armed='';r.textContent='Remove'},3000);return}
+    api('removeProductImage',pin,r.dataset.prm).then(()=>{S.pimg.delete(r.dataset.prm);renderAll();renderProducts();toast('Image removed')}).catch(err=>toast(errTxt(err)))}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#zoom').hidden=true});
+$('#pimgPick').addEventListener('change',e=>{const f=e.target.files[0];if(f&&pickFor)savePimg(pickFor.key,pickFor.name,f);pickFor=null});
+function renderProducts(){if(!isAdmin)return;const all=new Map();
+  for(const o of S.orders)for(const i of o.items||[]){const k=pkey(i);if(k&&!all.has(k))all.set(k,{sku:i.sku||'',product:i.product||''})}
+  if(S.pnames)for(const [k,n] of S.pnames)if(!all.has(k))all.set(k,{sku:k===n?'':k,product:n||k});
+  const q=$('#pQ').value.trim().toLowerCase(),miss=$('#pMiss').checked;
+  const L=[...all.values()].filter(i=>(!miss||!pimg(i))&&(!q||(i.sku+' '+i.product).toLowerCase().includes(q))).sort((a,b)=>!!pimg(a)-!!pimg(b)||(a.sku||a.product).localeCompare(b.sku||b.product));
+  $('#pList').innerHTML=L.slice(0,150).map(i=>`<div class="item"><div>${itemBlock({...i,qty:1},1).replace(/<span class="">\(Qty: 1\)<\/span>/,'')}</div><div class="r">${pimg(i)?`<button type="button" class="btn sm" data-prm="${esc(pkey(i))}">Remove</button>`:''}</div></div>`).join('')
+    ||empty(all.size?'Nothing matches.':'Products appear here after you upload orders.')}
+$('#pQ').addEventListener('input',renderProducts);$('#pMiss').addEventListener('change',renderProducts);
 
 /* ---------- owner: workers ---------- */
 $('#wForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;const n=$('#wName').value.trim();if(!n)return;if(S.workers.includes(n)){toast('Already in the list');return}
