@@ -157,6 +157,13 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 .pim img{width:100%;height:100%;object-fit:cover}.ps{font-weight:800;font-size:15px;line-height:1.3;word-break:break-word}.pn{font-size:14px;line-height:1.35;margin-top:2px}
 .qmany{color:#fff;background:var(--red);border-radius:6px;padding:0 6px;white-space:nowrap}.lnk2{border:0;background:none;color:var(--slate);font-weight:700;font-size:13px;padding:4px 0 0;cursor:pointer;text-decoration:underline}
 .pi.sm{grid-template-columns:44px minmax(0,1fr);padding:3px 0}.pi.sm .pim{width:44px;height:44px}.pi.sm .ps{font-size:13px}.pi.sm .pn{font-size:13px}
+
+.mrow{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px}
+.mrow .mh{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;color:var(--mute)}
+.mrow .mg{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) 84px}.mrow input{min-height:42px;padding:8px 10px;font-size:15px}
+.mrow .x{min-height:32px;width:32px;padding:0}.mrow .ok{font-size:12px;color:var(--ok);font-weight:700}
+.pr{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:start}.pr .pim{width:56px;height:56px}
+.pr .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.pr .ed{grid-column:1/-1;display:grid;gap:8px}
 #zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px}#zoom[hidden]{display:none!important}
 #zoom figure{margin:0;max-width:min(560px,100%);background:var(--card);border-radius:14px;overflow:hidden}#zoom img{display:block;width:100%;max-height:70vh;object-fit:contain;background:#fff}
 #zoom figcaption{padding:12px 14px}#zoom .zc{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:20px;cursor:pointer}
@@ -320,22 +327,33 @@ details.add summary{cursor:pointer;font-weight:700;list-style:none;display:flex;
         <button class="btn red" type="submit" id="uBtn" disabled>Add orders</button>
       </form>
       <form class="card" id="mForm" autocomplete="off">
-        <h3>Add one order by hand</h3>
-        <div class="two"><div><label class="f" for="mId">Order ID</label><input id="mId" required></div><div><label class="f" for="mSku">SKU</label><input id="mSku"></div></div>
-        <div class="two"><div><label class="f" for="mProd">Product</label><input id="mProd" required></div><div><label class="f" for="mQty">Qty</label><input id="mQty" type="number" min="1" value="1"></div></div>
-        <div><label class="f" for="mImg">Product image <span>(optional — helps workers recognise it)</span></label><input id="mImg" type="file" accept="image/*"></div>
-        <button class="btn" type="submit">Add order</button>
+        <h3>Add order by hand</h3>
+        <div class="mute" style="margin-top:-6px">For orders not in the report. One order can have many products.</div>
+        <div class="two"><div><label class="f" for="mId">Order ID</label><input id="mId" required placeholder="e.g. 403-1234567-1234567"></div>
+          <div><label class="f" for="mCust">Customer name <span>(optional)</span></label><input id="mCust"></div></div>
+        <div class="two"><div><label class="f" for="mPin">Pincode <span>(optional)</span></label><input id="mPin" inputmode="numeric" maxlength="6"></div>
+          <div><label class="f" for="mShip">Shipping <span>(optional)</span></label><input id="mShip" placeholder="e.g. Easy Ship"></div></div>
+        <div><label class="f">Products in this order</label><div class="list" id="mItems"></div>
+          <button type="button" class="btn" id="mAddRow" style="margin-top:8px;width:100%">+ Add another product</button></div>
+        <button class="btn red" type="submit" id="mBtn">Add order</button>
       </form>
       <div class="card" id="pCard">
-        <h3>Product images</h3>
-        <div class="mute" style="margin-top:-6px">Add a photo once per SKU — workers then see it on every order of that product.</div>
-        <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><input id="pQ" placeholder="Search SKU or product" style="flex:1;min-width:160px"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600"><input type="checkbox" id="pMiss" style="width:20px;height:20px;min-height:0">Only without image</label></div>
+        <h3>Products / SKUs</h3>
+        <div class="mute" style="margin-top:-6px">Save each SKU once with its name and photo. The photo shows on every order of that SKU until you change or delete it.</div>
+        <form id="pAdd" autocomplete="off" style="display:grid;gap:10px;margin:12px 0;padding:12px;border:1px dashed var(--line);border-radius:12px">
+          <div class="two"><div><label class="f" for="pSku">SKU</label><input id="pSku" required placeholder="e.g. 16A VINTAGE SWITCH - PACK 2"></div>
+            <div><label class="f" for="pName">Product name</label><input id="pName" required placeholder="e.g. 16a Porcelain Vintage Tumbler Switch"></div></div>
+          <div class="two"><div><label class="f" for="pImg">Photo <span>(optional)</span></label><input id="pImg" type="file" accept="image/*"></div>
+            <div style="align-self:end"><button class="btn red" type="submit" style="width:100%" id="pAddBtn">Save SKU</button></div></div>
+        </form>
+        <input id="pQ" placeholder="Search SKU or product" style="margin-bottom:8px">
+        <div class="chips" id="pChips"></div>
         <div class="list" id="pList"></div>
       </div>
     </div>
   </div>
 </section>
-<datalist id="orderList"></datalist>
+<datalist id="orderList"></datalist><datalist id="skuList"></datalist>
 </main>
 
 <script>
@@ -746,14 +764,39 @@ $('#uPaste').addEventListener('input',e=>preview(e.target.value));
 $('#uForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!pending.length)return;const b=$('#uBtn');b.disabled=true;
   try{let add=0,skip=0;for(let i=0;i<pending.length;i+=200){b.textContent=`Adding ${Math.min(i+200,pending.length)}/${pending.length}…`;const r=await api('addOrders',pin,pending.slice(i,i+200));add+=r.added;skip+=r.skipped}
     toast(`${add} new orders added, ${skip} skipped`);pending=[];$('#uPrev').textContent='';$('#uFile').value='';$('#uPaste').value='';refresh(true)}catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders'});
+/* ---------- manual order (many products) ---------- */
+function mRow(){const d=document.createElement('div');d.className='mrow';
+  d.innerHTML=`<div class="mh"><span>Product</span><button type="button" class="btn x" data-mrm aria-label="Remove product">✕</button></div>
+    <div class="mg"><input data-m="sku" list="skuList" placeholder="SKU (type or pick saved)"><input data-m="qty" type="number" min="1" value="1" aria-label="Qty"></div>
+    <input data-m="product" placeholder="Product name">
+    <div class="mg" style="grid-template-columns:minmax(0,1fr)"><label class="f" style="margin:0;font-size:13px">Photo <span>(optional)</span> <span class="ok" data-m="ok"></span></label><input data-m="img" type="file" accept="image/*"></div>`;
+  $('#mItems').appendChild(d);mNum();return d}
+function mNum(){const R=$$('#mItems .mrow');R.forEach((r,i)=>{r.querySelector('.mh span').textContent=`Product ${i+1}`;r.querySelector('[data-mrm]').hidden=R.length<2})}
+function mSkuFill(r){const sku=r.querySelector('[data-m=sku]').value.trim(),pn=r.querySelector('[data-m=product]'),key=findKey(sku);
+  if(key&&!pn.value.trim())pn.value=S.pnames.get(key)||'';
+  r.querySelector('[data-m=ok]').textContent=key&&S.pimg&&S.pimg.get(key)?'✓ photo already saved for this SKU':''}
+const findKey=k=>{if(!k||!S.pnames)return '';if(S.pnames.has(k))return k;const l=k.toLowerCase();for(const x of S.pnames.keys())if(x.toLowerCase()===l)return x;return ''};
+$('#mAddRow').addEventListener('click',()=>mRow().querySelector('[data-m=sku]').focus());
+$('#mItems').addEventListener('click',e=>{if(e.target.closest('[data-mrm]')){e.target.closest('.mrow').remove();mNum()}});
+$('#mItems').addEventListener('change',e=>{if(e.target.matches('[data-m=sku]'))mSkuFill(e.target.closest('.mrow'))});
+$('#mItems').addEventListener('input',e=>{if(e.target.matches('[data-m=sku]')&&findKey(e.target.value.trim()))mSkuFill(e.target.closest('.mrow'))});
+mRow();
 $('#mForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;
-  const sku=$('#mSku').value.trim(),prod=$('#mProd').value.trim(),f=$('#mImg').files[0];
-  try{const r=await api('addOrders',pin,[{orderId:$('#mId').value.trim(),items:[{sku,product:prod,qty:parseInt($('#mQty').value)||1}]}]);
-    toast(r.added?'Order added':'That order ID already exists');if(f)await savePimg(sku||prod,prod,f);if(r.added)e.target.reset();refresh(true)}catch(err){toast(errTxt(err))}});
+  const rows=$$('#mItems .mrow').map(r=>({sku:r.querySelector('[data-m=sku]').value.trim(),product:r.querySelector('[data-m=product]').value.trim(),qty:parseInt(r.querySelector('[data-m=qty]').value)||1,file:r.querySelector('[data-m=img]').files[0]})).filter(x=>x.sku||x.product);
+  if(!rows.length){toast('Add at least one product (SKU or name)');return}
+  const cu=$('#mCust').value.trim(),pn=$('#mPin').value.trim(),nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const b=$('#mBtn');b.disabled=true;b.textContent='Saving…';
+  try{const r=await api('addOrders',pin,[{orderId:$('#mId').value.trim(),customer:cu,pin:pn,shipLevel:$('#mShip').value.trim(),ckey:(cu||pn)?[nz(cu),nz(pn),''].join('|'):'',items:rows.map(({sku,product,qty})=>({sku,product,qty}))}]);
+    if(!r.added){toast('That order ID already exists')}
+    else{for(const x of rows){if(x.file)await savePimg(x.sku||x.product,x.product,x.file);else if(x.sku&&x.product&&!findKey(x.sku))await api('saveProduct',pin,{key:x.sku,name:x.product}).catch(()=>{})}
+      toast(`Order added with ${rows.length} product${rows.length>1?'s':''} ✓`);e.target.reset();$('#mItems').innerHTML='';mRow()}
+    refresh(true)}catch(err){toast(errTxt(err))}
+  b.disabled=false;b.textContent='Add order'});
 
 /* ---------- product images ---------- */
 let pickFor=null;
-async function loadProducts(pv){try{const L=await api('getProducts');S.pimg=new Map(L.filter(x=>IMGOK.test(x.img)).map(x=>[x.key,x.img]));S.pnames=new Map(L.map(x=>[x.key,x.name]));S.pv=pv;renderAll();renderProducts()}catch(_){}}
+async function loadProducts(pv){try{const L=await api('getProducts');S.pimg=new Map(L.filter(x=>IMGOK.test(x.img)).map(x=>[x.key,x.img]));S.pnames=new Map(L.map(x=>[x.key,x.name]));S.pv=pv;
+  $('#skuList').innerHTML=L.map(x=>`<option value="${esc(x.key)}">${esc(x.name)}</option>`).join('');renderAll();renderProducts()}catch(_){}}
 async function smallJpeg(file){for(const [mx,q] of [[520,.72],[440,.65],[360,.6],[300,.55]]){const d=await shrink(file,mx,q);if(d.length<48000)return d}throw new Error('Image too large')}
 async function savePimg(key,name,file){if(!key){toast('Add SKU or product name first');return}
   toast('Uploading image…');try{const img=await smallJpeg(file);await api('setProductImage',pin,{key,name,img});if(!S.pimg)S.pimg=new Map();S.pimg.set(key,img);renderAll();renderProducts();toast('Image saved ✓ — workers will see it')}
@@ -763,18 +806,45 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-pimg]');if
     if(!img){if(isAdmin){pickFor={key:z.dataset.zoom,name:z.dataset.zn};$('#pimgPick').value='';$('#pimgPick').click()}return}
     $('#zoom img').src=img;$('#zSku').textContent='( '+(z.dataset.zs||'No SKU')+' )';$('#zName').textContent=z.dataset.zn;$('#zoom').hidden=false;return}
   if(e.target.closest('#zoom .zc')||e.target.id==='zoom')$('#zoom').hidden=true;
-  const r=e.target.closest('[data-prm]');if(r&&needOwner()){if(r.dataset.armed!=='1'){r.dataset.armed='1';r.textContent='Tap again';setTimeout(()=>{r.dataset.armed='';r.textContent='Remove'},3000);return}
-    api('removeProductImage',pin,r.dataset.prm).then(()=>{S.pimg.delete(r.dataset.prm);renderAll();renderProducts();toast('Image removed')}).catch(err=>toast(errTxt(err)))}});
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#zoom').hidden=true});
 $('#pimgPick').addEventListener('change',e=>{const f=e.target.files[0];if(f&&pickFor)savePimg(pickFor.key,pickFor.name,f);pickFor=null});
-function renderProducts(){if(!isAdmin)return;const all=new Map();
-  for(const o of S.orders)for(const i of o.items||[]){const k=pkey(i);if(k&&!all.has(k))all.set(k,{sku:i.sku||'',product:i.product||''})}
-  if(S.pnames)for(const [k,n] of S.pnames)if(!all.has(k))all.set(k,{sku:k===n?'':k,product:n||k});
-  const q=$('#pQ').value.trim().toLowerCase(),miss=$('#pMiss').checked;
-  const L=[...all.values()].filter(i=>(!miss||!pimg(i))&&(!q||(i.sku+' '+i.product).toLowerCase().includes(q))).sort((a,b)=>!!pimg(a)-!!pimg(b)||(a.sku||a.product).localeCompare(b.sku||b.product));
-  $('#pList').innerHTML=L.slice(0,150).map(i=>`<div class="item"><div>${itemBlock({...i,qty:1},1).replace(/<span class="">\(Qty: 1\)<\/span>/,'')}</div><div class="r">${pimg(i)?`<button type="button" class="btn sm" data-prm="${esc(pkey(i))}">Remove</button>`:''}</div></div>`).join('')
-    ||empty(all.size?'Nothing matches.':'Products appear here after you upload orders.')}
-$('#pQ').addEventListener('input',renderProducts);$('#pMiss').addEventListener('change',renderProducts);
+let pF='all',pEdit='';
+function renderProducts(){if(!isAdmin)return;const box=$('#pList');if(typing(box))return;const all=new Map();
+  if(S.pnames)for(const [k,n] of S.pnames)all.set(k,{key:k,sku:k,product:n,saved:true});
+  for(const o of S.orders)for(const i of o.items||[]){const k=pkey(i);if(k&&!all.has(k)&&!findKey(k))all.set(k,{key:k,sku:i.sku||'',product:i.product||'',saved:false})}
+  const V=[...all.values()],cnt={all:V.length,saved:V.filter(x=>x.saved).length,nophoto:V.filter(x=>!pimg(x)).length,unsaved:V.filter(x=>!x.saved).length};
+  $('#pChips').innerHTML=[['all','All'],['saved','Saved SKUs'],['nophoto','Without photo'],['unsaved','From orders, not saved']].map(([k,l])=>`<button type="button" class="chip${pF===k?' on':''}" data-pf="${k}">${l} ${cnt[k]}</button>`).join('');
+  const q=$('#pQ').value.trim().toLowerCase();
+  const L=V.filter(x=>(pF==='all'||(pF==='saved'&&x.saved)||(pF==='nophoto'&&!pimg(x))||(pF==='unsaved'&&!x.saved))&&(!q||(x.sku+' '+x.product).toLowerCase().includes(q)))
+    .sort((a,b)=>a.saved-b.saved||!!pimg(a)-!!pimg(b)||a.key.localeCompare(b.key));
+  box.innerHTML=L.slice(0,200).map(x=>{const img=pimg(x),ed=pEdit===x.key;
+    return `<div class="item"><div class="pr"><button type="button" class="pim" data-zoom="${esc(x.key)}" data-zs="${esc(x.sku)}" data-zn="${esc(x.product)}">${img?`<img src="${img}" alt="">`:'No photo'}</button>
+      <div><div class="ps">( ${esc(x.sku||'No SKU')} )</div><div class="pn">${esc(x.product)}</div>${x.saved?'':'<span class="pill s-wait">From orders — not saved</span>'}</div>
+      ${ed?`<div class="ed"><input data-pe="sku" value="${esc(x.sku)}" placeholder="SKU"><input data-pe="name" value="${esc(x.product)}" placeholder="Product name">
+        <div style="display:flex;gap:6px"><button type="button" class="btn sm slate" data-psave="${esc(x.key)}">Save</button><button type="button" class="btn sm" data-pcancel>Cancel</button></div></div>`
+      :`<div class="acts">${x.saved?'':`<button type="button" class="btn sm slate" data-pkeep="${esc(x.key)}">Save SKU</button>`}
+        <button type="button" class="btn sm" data-pimg="${esc(x.key)}" data-pname="${esc(x.product)}">${img?'Change photo':'Add photo'}</button>
+        ${img?`<button type="button" class="btn sm" data-prmimg="${esc(x.key)}">Remove photo</button>`:''}
+        ${x.saved?`<button type="button" class="btn sm" data-pedit="${esc(x.key)}">Edit</button><button type="button" class="btn sm" data-pdel="${esc(x.key)}">Delete SKU</button>`:''}</div>`}</div></div>`}).join('')
+    ||empty(V.length?'Nothing matches.':'No SKUs yet — add one above.')}
+$('#pQ').addEventListener('input',renderProducts);
+$('#pChips').addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){pF=b.dataset.pf;renderProducts()}});
+const twoTap=(b,label)=>{if(b.dataset.armed==='1')return true;b.dataset.armed='1';b.textContent='Tap again';setTimeout(()=>{b.dataset.armed='';b.textContent=label},3000);return false};
+$('#pList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!needOwner())return;let k;
+  try{if((k=b.dataset.pedit)!==undefined){pEdit=k;renderProducts();return}
+    if(b.matches('[data-pcancel]')){pEdit='';renderProducts();return}
+    if((k=b.dataset.psave)!==undefined){const row=b.closest('.item'),sku=row.querySelector('[data-pe=sku]').value.trim(),name=row.querySelector('[data-pe=name]').value.trim();
+      if(!sku){toast('SKU is required');return}b.disabled=true;await api('saveProduct',pin,{key:sku,name,oldKey:k});pEdit='';toast('SKU updated ✓');return loadProducts('x')}
+    if((k=b.dataset.pkeep)!==undefined){const it=[...b.closest('.item').querySelectorAll('.pn')][0].textContent;b.disabled=true;await api('saveProduct',pin,{key:k,name:it});toast('SKU saved ✓');return loadProducts('x')}
+    if((k=b.dataset.prmimg)!==undefined){if(!twoTap(b,'Remove photo'))return;b.disabled=true;await api('removeProductImage',pin,k);S.pimg&&S.pimg.delete(k);toast('Photo removed');return loadProducts('x')}
+    if((k=b.dataset.pdel)!==undefined){if(!twoTap(b,'Delete SKU'))return;b.disabled=true;await api('deleteProduct',pin,k);toast('SKU deleted');return loadProducts('x')}}
+  catch(err){toast(errTxt(err));renderProducts()}});
+$('#pAdd').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;const key=$('#pSku').value.trim(),name=$('#pName').value.trim(),f=$('#pImg').files[0];
+  const b=$('#pAddBtn');b.disabled=true;b.textContent='Saving…';
+  try{const ex=findKey(key);if(ex&&b.dataset.armed!=='1'){b.dataset.armed='1';toast('This SKU already exists — press Save again to update it');b.disabled=false;b.textContent='Update SKU';return}
+    b.dataset.armed='';const p={key:ex||key,name};if(f)p.img=await smallJpeg(f);await api('saveProduct',pin,p);toast('SKU saved ✓');e.target.reset();loadProducts('x')}
+  catch(err){toast(errTxt(err))}b.disabled=false;b.textContent='Save SKU'});
 
 /* ---------- owner: workers ---------- */
 $('#wForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;const n=$('#wName').value.trim();if(!n)return;if(S.workers.includes(n)){toast('Already in the list');return}
