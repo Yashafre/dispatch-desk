@@ -63,7 +63,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.3</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.4</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
   </div>
@@ -114,6 +114,7 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
   <div class="split">
     <div>
       <h3>Orders</h3>
+      <div id="slotOwn"></div>
       <div class="chips" id="fChips"></div>
       <input id="fQ" placeholder="Search order ID, SKU, product, worker, AWB" style="margin-bottom:10px">
       <div class="list" id="oList"></div>
@@ -164,6 +165,15 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 .mrow .x{min-height:32px;width:32px;padding:0}.mrow .ok{font-size:12px;color:var(--ok);font-weight:700}
 .pr{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:start}.pr .pim{width:56px;height:56px}
 .pr .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.pr .ed{grid-column:1/-1;display:grid;gap:8px}
+
+#lblBar{margin-bottom:14px;display:grid;gap:10px}#lblBar .lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fmt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.fmt label{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:700;font-size:14px;background:var(--card)}
+.fmt label span{font-weight:400;font-size:12px;color:var(--mute)}.fmt input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.fmt label:has(input:checked){border-color:var(--slate);box-shadow:0 0 0 1px var(--slate);background:color-mix(in srgb,var(--slate) 7%,var(--card))}
+.lacts{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px}@media(max-width:520px){.lacts{grid-template-columns:1fr 1fr}.lacts #lblSelAll{grid-column:1/-1}}
+.lopt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}.lopt input[type=text]{width:auto;flex:1;min-width:140px;min-height:40px}
+.lsel{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}.lsel input{width:20px;height:20px;min-height:0;accent-color:var(--slate)}
+.awbt{font-weight:600;color:var(--slate)}.nolbl{color:var(--warn)}
+#lPrev table{width:100%;border-collapse:collapse;font-size:13px}#lPrev td,#lPrev th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}#lPrev input{min-height:36px;padding:4px 8px;font-size:14px}
 #zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px}#zoom[hidden]{display:none!important}
 #zoom figure{margin:0;max-width:min(560px,100%);background:var(--card);border-radius:14px;overflow:hidden}#zoom img{display:block;width:100%;max-height:70vh;object-fit:contain;background:#fff}
 #zoom figcaption{padding:12px 14px}#zoom .zc{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:20px;cursor:pointer}
@@ -174,6 +184,17 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 </style>
 <section id="t-pack" hidden>
   <div class="head"><div><h2>New orders to pack</h2><div class="mute">Tap <b>Pack</b> → weight &amp; size (optional) → <b>Ready</b>.</div></div></div>
+  <div id="slotPack"></div>
+  <div class="card" id="lblBar" hidden>
+    <div class="lh"><b>Shipping labels</b><span class="mute" style="font-size:13px">Tick orders to choose, or download all.</span></div>
+    <div class="fmt" role="radiogroup" aria-label="Label type">
+      <label><input type="radio" name="lblFmt" value="full" checked>Shipping label + SKU<span>Amazon label, cropped, SKU below</span></label>
+      <label><input type="radio" name="lblFmt" value="small">50×30 mm AWB label<span>2-inch thermal printer</span></label>
+    </div>
+    <div class="lopt" id="lblSmall" hidden><span>Courier</span><input type="text" id="lblCourier" placeholder="e.g. Delhivery"><label class="lsel"><input type="checkbox" id="lblPerQty">One label per unit (Qty)</label></div>
+    <div class="lacts"><button type="button" class="btn" id="lblSelAll">Select all</button><button type="button" class="btn slate" id="lblDlSel" disabled>Download selected</button><button type="button" class="btn" id="lblDlAll">Download all</button></div>
+    <div id="lblOut" class="mute"></div>
+  </div>
   <div class="cards" id="packCards"></div>
   <h3 style="margin-top:26px">Packed by me today <span class="mute" id="myCount"></span></h3>
   <div class="list" id="myList"></div>
@@ -318,6 +339,15 @@ details.add summary{cursor:pointer;font-weight:700;list-style:none;display:flex;
       <div class="list" id="wList"></div>
     </form>
     <div style="display:grid;gap:16px;align-content:start">
+      <form class="card" id="lForm" autocomplete="off">
+        <h3>Upload Amazon label PDF</h3>
+        <div class="mute" style="margin-top:-6px">The PDF with shipping labels + invoices (e.g. 160381704238020800.pdf). Orders, AWB, SKU and labels are added in one go — workers see them in “Pack”.</div>
+        <input type="file" id="lFile" accept="application/pdf,.pdf">
+        <div class="two"><div><label class="f" for="lCourier">Courier name <span>(printed on 50×30 label)</span></label><input id="lCourier" value="Delhivery"></div><div></div></div>
+        <div id="lStat" class="mute"></div>
+        <div id="lPrev" class="scroll"></div>
+        <button class="btn red" type="submit" id="lBtn" disabled>Add orders with labels</button>
+      </form>
       <form class="card" id="uForm">
         <h3>Upload Amazon order report</h3>
         <div class="mute" style="margin-top:-6px">Seller Central → Orders → Order Reports → “Unshipped orders” (.txt), or any CSV with an <b>order-id</b> column. Orders already in the sheet are skipped.</div>
@@ -394,7 +424,7 @@ $('#todayTxt').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long'
 
 /* ---------- tabs ---------- */
 function route(t){t=t||tab;const ok=['pack','handover','returns','stock'].concat(isAdmin?['owner','approve','setup']:[]);if(!ok.includes(t))t=isAdmin?'owner':'pack';
-  if(t!==tab)stopScan();tab=t;$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));scrollTo(0,0)}
+  if(t!==tab)stopScan();tab=t;renderLbl();$$('main>section').forEach(s=>s.hidden=s.id!=='t-'+t);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));scrollTo(0,0)}
 $('#tabs').addEventListener('click',e=>{const a=e.target.closest('a[data-t]');if(a){e.preventDefault();route(a.dataset.t)}});
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)route(g.dataset.go)});
 
@@ -421,7 +451,7 @@ function merge(d){
 
 /* ---------- render ---------- */
 let packDeferred=false;
-function renderAll(){renderProducts();renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
+function renderAll(){renderLbl();renderProducts();renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
   $('#orderList').innerHTML=S.orders.slice(0,300).map(o=>`<option value="${esc(o.orderId)}">`).join('')}
 function renderOwner(){const O=S.orders;
   $('#kNew').textContent=O.filter(o=>o.status==='new').length;$('#kReady').textContent=O.filter(o=>o.status==='ready').length;
@@ -429,7 +459,7 @@ function renderOwner(){const O=S.orders;
   const F=[['all','All'],['new','New'],['ready','Ready'],['handed','Handed over'],['return','Returned'],['rto','RTO']];
   $('#fChips').innerHTML=F.map(([k,l])=>`<button type="button" class="chip${S.filter===k?' on':''}" data-f="${k}">${l} ${k==='all'?O.length:O.filter(o=>o.status===k).length}</button>`).join('');
   const q=S.q.toLowerCase(),L=O.filter(o=>(S.filter==='all'||o.status===S.filter)&&(!q||JSON.stringify([o.orderId,o.items,o.packedBy,o.awb]).toLowerCase().includes(q)));
-  $('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${esc(o.orderId)}</div>${o.customer?`<div class="m">${esc(o.customer)}${o.pin?' · '+esc(o.pin):''}</div>`:''}<div>${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div>
+  S.ownL=L;$('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${lselBox(o)}</div>${o.customer?`<div class="m">${esc(o.customer)}${o.pin?' · '+esc(o.pin):''}</div>`:''}<div>${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div>
     <div class="m">${[o.packedBy&&'Packed by '+esc(o.packedBy),dims(o),o.awb&&'AWB '+esc(o.awb)].filter(Boolean).join(' · ')}</div></div>
     <div class="r"><span class="pill s-${esc(o.status)}">${esc(LBL[o.status])}</span>${o.pending?'<span class="pill s-wait">Waiting</span>':''}<span class="m">${fmt(o.updatedAt||o.createdAt)}</span></div>
     <div class="acts">${o.status!=='new'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
@@ -461,7 +491,7 @@ function renderApprove(){const P=S.pending;$('#nAp').textContent=P.length;$('#nA
   $('#apSel').textContent=apSel.size?`Approve (${apSel.size})`:'Approve';$('#apEvery').disabled=!P.length;$('#apEvery').textContent=`Approve all (${P.length})`}
 
 function packGroups(){const N=S.orders.filter(o=>o.status==='new').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)),g=new Map();
-  for(const o of N){const k=o.ckey?'c:'+o.ckey:'o:'+o.orderId;if(!g.has(k))g.set(k,[]);g.get(k).push(o)}return [...g.entries()]}
+  for(const o of N){const k=o.awb?'a:'+o.awb:o.ckey?'c:'+o.ckey:'o:'+o.orderId;if(!g.has(k))g.set(k,[]);g.get(k).push(o)}return [...g.entries()]}
 function renderPack(){const G=packGroups();
   $('#nNew').textContent=G.length;$('#nNew').hidden=!G.length;
   if(typing($('#packCards'))){packDeferred=true;return}packDeferred=false;
@@ -469,7 +499,7 @@ function renderPack(){const G=packGroups();
   $('#packCards').innerHTML=G.map(([k,os])=>{const o=os[0],many=os.length>1,nItems=os.reduce((a,x)=>a+(x.items||[]).reduce((b,i)=>b+(+i.qty||1),0),0);
     return `<div class="oc${many?' grp':''}${keep[k]?' open':''}" data-id="${esc(k)}">
     ${o.customer||many?`<div class="cust">${o.customer?`<b>${esc(o.customer)}</b>`:''}${o.pin?`<span class="mute">${esc(o.pin)}</span>`:''}${many?`<span class="pill s-ready">${os.length} orders · pack together</span>`:''}</div>`:''}
-    ${os.map(x=>`<div class="ordh">Order ${esc(x.orderId)}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
+    ${os.map(x=>`<div class="ordh">${lselBox(x)}${x.awb?` · <span class="awbt">AWB ${esc(x.awb)}${x.courier?' · '+esc(x.courier):''}</span>`:''}${x.awb&&!x.hasLabel?' · <span class="nolbl">no label file</span>':''}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
     <div class="meta" style="margin-top:6px">${esc([o.shipLevel,o.city,o.state].filter(Boolean).join(' · '))}${nItems>1?` · <b>${nItems} pieces total</b>`:''}</div>
     <button class="btn full pkb" data-open type="button" style="margin-top:10px">Pack</button>
     <div class="pk"><div class="dl"><span>Weight kg</span><span>L cm</span><span>W cm</span><span>H cm</span></div>
@@ -671,7 +701,7 @@ const SLBL={in:'In stock',low:'Low stock',out:'Out of stock'};
 let sdraft={},sF='all',sCat='',sEdit='',sClrArmed=false,stDeferred=false;
 try{sdraft=JSON.parse(localStorage.getItem('es_sdraft')||'{}')}catch(_){sdraft={}}
 const saveSD=()=>{try{localStorage.setItem('es_sdraft',JSON.stringify(sdraft))}catch(_){}};
-const typing=el=>{const a=document.activeElement;return a&&el.contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='file'};
+const typing=el=>{const a=document.activeElement;return a&&el.contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=='file'&&a.type!=='checkbox'&&a.type!=='radio'};
 const n3=v=>Math.round(v*1000)/1000;
 function renderStock(){const box=$('#stList');if(typing(box)){stDeferred=true;return}stDeferred=false;
   const L=S.stock||[];for(const id in sdraft)if(!S.sby||!S.sby.has(id)){if(S.sby&&S.sby.size)delete sdraft[id]}
@@ -740,6 +770,142 @@ $('#sBulk').addEventListener('input',e=>{const lines=e.target.value.split(/\r?\n
   $('#sBulkPrev').textContent=sBulk.length?`${sBulk.length} items ready to add`:'';$('#sBulkBtn').disabled=!sBulk.length});
 $('#sBulkBtn').addEventListener('click',async()=>{if(!needOwner()||!sBulk.length)return;const b=$('#sBulkBtn');b.disabled=true;b.textContent='Adding…';
   try{const r=await api('addItems',pin,sBulk);toast(`${r.added} added, ${r.skipped} skipped (same name/SKU)`);sBulk=[];$('#sBulk').value='';$('#sBulkPrev').textContent='';refresh(true)}catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add all'});
+
+/* ---------- shipping labels: read Amazon PDF, save per-order label, build 2 label formats ---------- */
+const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
+const LIBS={pdfjs:CDN+'pdf.js/3.11.174/pdf.min.js',pdfw:CDN+'pdf.js/3.11.174/pdf.worker.min.js',pdflib:CDN+'pdf-lib/1.17.1/pdf-lib.min.js',jsb:CDN+'jsbarcode/3.11.6/JsBarcode.all.min.js',jspdf:CDN+'jspdf/2.5.1/jspdf.umd.min.js'};
+const libP={};
+const lib=k=>libP[k]||(libP[k]=new Promise((r,j)=>{const s=document.createElement('script');s.src=LIBS[k];s.onload=r;s.onerror=()=>{delete libP[k];j(new Error('Could not load PDF tools — check internet'))};document.head.appendChild(s)}));
+async function pdfjsReady(){await lib('pdfjs');await lib('pdfw');pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdfw}
+const ascii=s=>String(s||'').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim();
+const u8b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const b64u8=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function pageText(page){const tc=await page.getTextContent();let t='';for(const it of tc.items){t+=it.str;t+=it.hasEOL?'\n':' '}return t}
+function asinSkus(t){const out=[],re=/\bB0[A-Z0-9]{8}\b/g;let m;
+  while((m=re.exec(t))){let i=m.index+m[0].length;while(i<t.length&&t[i]===' ')i++;if(t[i]!=='(')continue;let d=0,j=i;
+    for(;j<t.length;j++){if(t[j]==='(')d++;else if(t[j]===')'&&!--d)break}if(d)continue;out.push({sku:t.slice(i+1,j).replace(/\s+/g,' ').trim(),index:m.index,end:j+1});re.lastIndex=j+1}
+  return out}
+function parseInvoice(raw){const t=raw.replace(/\s+/g,' ');const o=t.match(/Order Number:\s*(\d{3}-\d{7}-\d{7})/i);if(!o)return null;
+  const ms=asinSkus(t),qtyRe=/HSN:\s*\d+\s+\S*?[\d,]+\.\d{2}\s+(?:-\S*?[\d,]+\.\d{2}\s+)?(\d+)\s/,taxRow=/(?:IGST|SGST|UTGST|CGST)\s+\S*?[\d,]+\.\d{2}(?:\s+\S*?[\d,]+\.\d{2})?\s+\d+\s+/g;
+  const items=ms.map((m,k)=>{const q=t.slice(m.index,k+1<ms.length?ms[k+1].index:t.length).match(qtyRe);let desc;
+    if(k===0){const pre=t.slice(0,m.index),i=pre.lastIndexOf('Amount');desc=pre.slice(i>=0?i+6:0).replace(/^\s*1\s+/,'')}
+    else{const seg=t.slice(ms[k-1].end,m.index);let cut=0,r;taxRow.lastIndex=0;while((r=taxRow.exec(seg)))cut=r.index+r[0].length;desc=seg.slice(cut)}
+    return {sku:m.sku,desc:desc.replace(/[|\s]+$/,'').trim(),qty:q?(parseInt(q[1],10)||1):1}});
+  const lines=raw.split('\n').map(x=>x.trim()),si=lines.findIndex(x=>/^Shipping Address\s*:/i.test(x));let customer='',pin='',city='',state='';
+  if(si>=0){const blk=[];for(let i=si+1;i<lines.length&&!/^(State\/UT Code|Place of)/i.test(lines[i]);i++)if(lines[i])blk.push(lines[i]);
+    customer=(blk[0]||'').replace(/\s+/g,' ').trim();const pl=blk.find(x=>/\b\d{6}\b/.test(x));
+    if(pl){pin=pl.match(/\b(\d{6})\b/)[1];const parts=pl.split(',').map(x=>x.trim()).filter(x=>x&&!/^\d{6}$/.test(x));city=(parts[0]||'').replace(/\s*\d{6}\s*$/,'');state=parts[1]||''}}
+  return {orderId:o[1],items,customer,pin,city,state}}
+async function readBarcode(cv){const crop=(x,y,w,h)=>{const c=document.createElement('canvas');c.width=Math.round(cv.width*w);c.height=Math.round(cv.height*h);const k=c.getContext('2d');k.fillStyle='#fff';k.fillRect(0,0,c.width,c.height);k.drawImage(cv,cv.width*x,cv.height*y,c.width,c.height,0,0,c.width,c.height);return c};
+  let bd=null;if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('code_128'))bd=new BarcodeDetector({formats:['code_128']})}catch(_){}}
+  for(const [w,h] of [[.6,.35],[1,.5],[1,1]]){const c=crop(0,0,w,h);let v='';
+    if(bd){try{const r=await bd.detect(c);v=(r.map(x=>x.rawValue).find(x=>/^\d{8,}$/.test(x))||'')}catch(_){}}
+    if(!v){try{await loadZX();const hints=new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.CODE_128]],[ZXing.DecodeHintType.TRY_HARDER,true]]);const rd=new ZXing.MultiFormatReader();rd.setHints(hints);
+      v=rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(_){}}
+    v=String(v||'').replace(/\s+/g,'');if(v)return v}
+  return ''}
+async function analyseLabel(page,raw){const w1=page.getViewport({scale:1}).width,S=1600/w1,vp=page.getViewport({scale:S});
+  const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);await page.render({canvasContext:cx,viewport:vp}).promise;
+  const a=raw.match(/AWB#?\s*(\d{8,})/i),o=raw.match(/Order Id:\s*(\d{3}-\d{7}-\d{7})/i);const awb=a?a[1]:await readBarcode(cv);
+  const {data,width:w,height:h}=cx.getImageData(0,0,cv.width,cv.height),ink=new Uint8Array(h),cmin=new Int32Array(h).fill(w),cmax=new Int32Array(h).fill(-1);
+  for(let y=0;y<h;y++){const o2=y*w*4;for(let x=0;x<w;x++){if(data[o2+x*4]<160){ink[y]=1;if(x<cmin[y])cmin[y]=x;cmax[y]=x}}}
+  let top=ink.indexOf(1);if(top<0)top=0;let bottom=top,gap=0;const maxGap=h*.06;for(let y=top;y<h;y++){if(ink[y]){bottom=y;gap=0}else if(++gap>maxGap)break}
+  let minX=w,maxX=0;for(let y=top;y<=bottom;y++){if(cmin[y]<minX)minX=cmin[y];if(cmax[y]>maxX)maxX=cmax[y]}
+  const pad=8*S/1.5,H=vp.height;
+  return {awb,orderId:o?o[1]:'',box:{left:Math.max(0,(minX-pad)/S),right:Math.min(vp.width/S,(maxX+pad)/S),top:Math.min(H/S,(H-top+pad)/S),bottom:Math.max(0,(H-bottom-pad)/S)}}}
+async function readLabelPdf(file,prog){await pdfjsReady();const bytes=new Uint8Array(await file.arrayBuffer());
+  const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise,recs=[];let last=null;
+  for(let p=1;p<=pdf.numPages;p++){prog(`Reading page ${p} of ${pdf.numPages}…`);const page=await pdf.getPage(p),raw=await pageText(page);
+    if(/Order Number:/i.test(raw)){const inv=parseInvoice(raw);if(!inv)continue;
+      let r=last&&!last.inv&&(!last.orderId||last.orderId===inv.orderId)?last:recs.find(x=>x.orderId===inv.orderId);
+      if(r&&r.inv&&r.orderId===inv.orderId){r.items.push(...inv.items);continue}
+      if(!r){r={labelPage:-1,awb:'',box:null};recs.push(r)}Object.assign(r,inv,{inv:true});last=null;continue}
+    if(/Tax Invoice/i.test(raw))continue;
+    const L=await analyseLabel(page,raw);last={labelPage:p-1,awb:L.awb,box:L.box,orderId:L.orderId,items:[],inv:false};recs.push(last)}
+  return {bytes,recs}}
+async function cropLabels(bytes,recs){await lib('pdflib');const src=await PDFLib.PDFDocument.load(bytes),out={};
+  for(const r of recs){if(r.labelPage<0||!r.box||!r.orderId)continue;const d=await PDFLib.PDFDocument.create(),emb=await d.embedPage(src.getPage(r.labelPage),r.box);
+    d.addPage([emb.width,emb.height]).drawPage(emb,{x:0,y:0});out[r.orderId]=await d.save()}return out}
+
+/* owner: upload label PDF */
+let lData=null;
+try{$('#lCourier').value=localStorage.getItem('es_courier')||'Delhivery'}catch(_){}
+$('#lCourier').addEventListener('input',e=>{try{localStorage.setItem('es_courier',e.target.value)}catch(_){}});
+function renderLPrev(){if(!lData){$('#lPrev').innerHTML='';$('#lBtn').disabled=true;return}const R=lData.recs;
+  $('#lPrev').innerHTML=`<table><thead><tr><th>#</th><th>Order ID</th><th>AWB</th><th>SKU (Qty)</th><th>Customer</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td>
+    <td>${r.orderId?esc(r.orderId):'<span class="nolbl">no invoice page</span>'}</td><td><input data-lawb="${i}" value="${esc(r.awb)}" placeholder="type AWB" inputmode="numeric"></td>
+    <td>${r.items.map(it=>`( ${esc(it.sku)} ) (Qty: ${esc(it.qty)})`).join('<br>')||'—'}</td><td>${esc(r.customer||'')}${r.pin?' · '+esc(r.pin):''}</td></tr>`).join('')}</tbody></table>`;
+  const ok=R.filter(r=>r.orderId).length;$('#lBtn').disabled=!ok;$('#lBtn').textContent=`Add ${ok} order${ok!==1?'s':''} with labels`}
+$('#lPrev').addEventListener('input',e=>{const i=e.target.dataset.lawb;if(i!==undefined&&lData)lData.recs[+i].awb=e.target.value.replace(/\s+/g,'')});
+$('#lFile').addEventListener('change',async e=>{const f=e.target.files[0];lData=null;renderLPrev();if(!f)return;
+  try{const r=await readLabelPdf(f,t=>$('#lStat').textContent=t);lData=r;const R=r.recs,noAwb=R.filter(x=>!x.awb).length,noInv=R.filter(x=>!x.orderId).length;
+    $('#lStat').innerHTML=`${R.length} labels found.`+(noAwb?` <b class="nolbl">${noAwb} AWB not read — type it below.</b>`:'')+(noInv?` <b class="nolbl">${noInv} without invoice page (skipped).</b>`:'');renderLPrev()}
+  catch(err){$('#lStat').textContent='Could not read this PDF: '+errTxt(err)}});
+$('#lForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!lData)return;const b=$('#lBtn');b.disabled=true;
+  const courier=$('#lCourier').value.trim(),nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),R=lData.recs.filter(r=>r.orderId);
+  try{b.textContent='Adding orders…';
+    const res=await api('addOrders',pin,R.map(r=>({orderId:r.orderId,awb:r.awb,courier,customer:r.customer,pin:r.pin,city:r.city,state:r.state,ckey:r.customer||r.pin?[nz(r.customer),nz(r.pin),''].join('|'):'',
+      items:r.items.map(i=>({sku:i.sku,product:i.desc,qty:i.qty}))})));
+    b.textContent='Cropping labels…';const crops=await cropLabels(lData.bytes,R);const ids=Object.keys(crops);let n=0;
+    for(const id of ids){b.textContent=`Saving labels ${n+1}/${ids.length}…`;try{await api('uploadLabel',pin,{orderId:id,data:u8b64(crops[id])});lblCache.set(id,crops[id]);n++}catch(_){}}
+    toast(`${res.added} new orders · ${res.updated||0} updated with AWB · ${n} labels saved`);lData=null;$('#lFile').value='';$('#lStat').textContent=`Done: ${res.added} orders added, ${n} labels saved. Workers can see them in Pack.`;renderLPrev();refresh(true)}
+  catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders with labels'});
+
+/* label download bar (Pack tab + Overview) */
+S.lsel=new Set();const lblCache=new Map();
+const lFmt=()=>$('input[name=lblFmt]:checked').value;
+const lOk=(o,f)=>f==='full'?!!o.hasLabel:!!o.awb;
+function lselBox(o){return (o.awb||o.hasLabel)?`<label class="lsel"><input type="checkbox" data-lsel="${esc(o.orderId)}"${S.lsel.has(o.orderId)?' checked':''}>${esc(o.orderId)}</label>`:`<span>${esc(o.orderId)}</span>`}
+const lScope=()=>tab==='owner'?(S.ownL||[]):S.orders.filter(o=>o.status==='new');
+function renderLbl(){const bar=$('#lblBar'),slot=tab==='owner'?$('#slotOwn'):$('#slotPack');if(slot&&bar.parentElement!==slot)slot.appendChild(bar);
+  const f=lFmt(),all=lScope().filter(o=>lOk(o,f)),sel=all.filter(o=>S.lsel.has(o.orderId));
+  bar.hidden=!S.orders.some(o=>o.awb||o.hasLabel);$('#lblSmall').hidden=f!=='small';
+  $('#lblDlSel').textContent=`Download selected (${sel.length})`;$('#lblDlSel').disabled=!sel.length;
+  $('#lblDlAll').textContent=`Download all (${all.length})`;$('#lblDlAll').disabled=!all.length;
+  $('#lblSelAll').textContent=all.length&&sel.length===all.length?'Clear selection':'Select all'}
+try{$('#lblCourier').value=localStorage.getItem('es_courier50')||''}catch(_){}
+$('#lblCourier').addEventListener('input',e=>{try{localStorage.setItem('es_courier50',e.target.value)}catch(_){}});
+$$('input[name=lblFmt]').forEach(r=>r.addEventListener('change',renderLbl));
+document.addEventListener('change',e=>{const c=e.target.closest('[data-lsel]');if(!c)return;c.checked?S.lsel.add(c.dataset.lsel):S.lsel.delete(c.dataset.lsel);
+  $$(`[data-lsel="${CSS.escape(c.dataset.lsel)}"]`).forEach(x=>x.checked=c.checked);renderLbl()});
+$('#lblSelAll').addEventListener('click',()=>{const all=lScope().filter(o=>lOk(o,lFmt())),every=all.length&&all.every(o=>S.lsel.has(o.orderId));
+  all.forEach(o=>every?S.lsel.delete(o.orderId):S.lsel.add(o.orderId));$$('[data-lsel]').forEach(x=>x.checked=S.lsel.has(x.dataset.lsel));renderLbl()});
+const skuKey=o=>(o.items||[]).map(i=>i.sku||i.product).sort().join(' + ');
+const bySku=(a,b)=>skuKey(a).localeCompare(skuKey(b),undefined,{numeric:true})||a.orderId.localeCompare(b.orderId);
+async function fetchLabels(ids,prog){const need=ids.filter(id=>!lblCache.has(id));for(let i=0;i<need.length;i+=10){prog&&prog(`Loading labels ${Math.min(i+10,need.length)}/${need.length}…`);const r=await api('getLabels',need.slice(i,i+10));for(const k in r)lblCache.set(k,b64u8(r[k]))}}
+async function buildFull(list,prog){await lib('pdflib');await fetchLabels(list.map(o=>o.orderId),prog);
+  const out=await PDFLib.PDFDocument.create(),fb=await out.embedFont(PDFLib.StandardFonts.HelveticaBold),fr=await out.embedFont(PDFLib.StandardFonts.Helvetica);let n=0;const miss=[];
+  for(const o of list){const b=lblCache.get(o.orderId);if(!b){miss.push(o.orderId);continue}
+    const src=await PDFLib.PDFDocument.load(b),[emb]=await out.embedPdf(src,[0]),its=(o.items||[]).length?o.items:[{sku:'',product:'',qty:1}],strip=8+its.length*28;
+    const pg=out.addPage([emb.width,emb.height+strip]);pg.drawPage(emb,{x:0,y:strip});
+    its.forEach((it,k)=>{const yTop=strip-6-k*28;const txt='( '+(ascii(it.sku)||'NO SKU')+' ) (Qty: '+(it.qty||1)+')';let size=11;
+      while(size>6&&fb.widthOfTextAtSize(txt,size)>emb.width-20)size-=.5;pg.drawText(txt,{x:10,y:yTop-9,size,font:fb});
+      const full=ascii(it.product);if(full){let d=full;while(d.length>3&&fr.widthOfTextAtSize(d,7.5)>emb.width-20)d=d.slice(0,-2);if(d!==full)d=d.trimEnd()+'...';pg.drawText(d,{x:10,y:yTop-20,size:7.5,font:fr})}});n++}
+  return {bytes:n?await out.save():null,n,miss}}
+async function buildSmall(list,courierDefault,perQty){await lib('jsb');await lib('jspdf');const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:[50,30]}),cv=document.createElement('canvas');let first=true,n=0;
+  for(const o of list){if(!o.awb)continue;const qty=(o.items||[]).reduce((a,i)=>a+(+i.qty||1),0)||1,copies=perQty?qty:1,courier=ascii(o.courier||courierDefault);
+    JsBarcode(cv,o.awb,{format:'CODE128',width:4,height:120,displayValue:false,margin:0});const img=cv.toDataURL('image/png');
+    const line=(o.items||[]).map(i=>`( ${ascii(i.sku||i.product)} ) (Qty: ${i.qty||1})`).join('  ');
+    for(let k=0;k<copies;k++){if(!first)doc.addPage([50,30],'landscape');first=false;n++;
+      let by=1.5,bh=13,ay=19.2,sy=23;
+      if(courier){doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text(doc.splitTextToSize(courier,46)[0],25,3.4,{align:'center'});by=4.3;bh=11.4;ay=19.2;sy=22.8}
+      doc.addImage(img,'PNG',3,by,44,bh);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(o.awb,25,ay,{align:'center'});
+      doc.setFont('helvetica','normal');doc.setFontSize(6.5);const sl=doc.splitTextToSize(line,46).slice(0,2);doc.text(sl,25,sy,{align:'center',lineHeightFactor:1.15});
+      doc.setFontSize(6.5);doc.text('Order ID: '+o.orderId,25,Math.min(sy+sl.length*2.5+.2,29),{align:'center'})}}
+  return {bytes:n?doc.output('arraybuffer'):null,n}}
+function offerFile(bytes,name){const u=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  try{const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(_){}
+  $('#lblOut').innerHTML=`Ready: <a href="${u}" download="${esc(name)}">Download again</a> · <a href="${u}" target="_blank" rel="noopener">Open to print</a>`}
+async function doLbl(list,btn){const f=lFmt();list=list.filter(o=>lOk(o,f)).sort(bySku);if(!list.length)return;const t=btn.textContent;btn.disabled=true;btn.textContent='Preparing…';
+  try{if(f==='full'){const r=await buildFull(list,s=>btn.textContent=s);if(!r.bytes)throw new Error('No saved label for these orders');
+      offerFile(r.bytes,`shipping-labels-sorted-${todayStr()}.pdf`);toast(`${r.n} label${r.n>1?'s':''} ready`+(r.miss.length?` · ${r.miss.length} had no label`:''))}
+    else{const r=await buildSmall(list,$('#lblCourier').value.trim(),$('#lblPerQty').checked);if(!r.bytes)throw new Error('No AWB for these orders');
+      offerFile(r.bytes,`awb-labels-50x30-${todayStr()}.pdf`);toast(`${r.n} label${r.n>1?'s':''} (50×30) ready`)}}
+  catch(err){toast(errTxt(err))}btn.textContent=t;btn.disabled=false;renderLbl()}
+$('#lblDlSel').addEventListener('click',e=>doLbl(lScope().filter(o=>S.lsel.has(o.orderId)),e.currentTarget));
+$('#lblDlAll').addEventListener('click',e=>doLbl(lScope(),e.currentTarget));
 
 /* ---------- upload ---------- */
 function parse(text){text=text.replace(/^﻿/,'').trim();if(!text)return[];const d=text.split(/\r?\n/)[0].includes('\t')?'\t':',';
