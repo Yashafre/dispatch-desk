@@ -30,6 +30,7 @@ input:disabled{opacity:.75}
 .btn.sm{min-height:36px;padding:0 10px;font-size:14px}.btn:disabled{opacity:.5;cursor:default}.btn.full{width:100%}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
 .s-new{background:color-mix(in srgb,var(--red) 13%,transparent);color:var(--red)}.s-ready{background:color-mix(in srgb,var(--slate) 15%,transparent);color:var(--slate)}
+.s-cancelled{background:var(--red);color:#fff}
 .s-handed{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.s-return,.s-rto,.s-wait{background:color-mix(in srgb,var(--warn) 17%,transparent);color:var(--warn)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -63,8 +64,9 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.4</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.5</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
+    <button type="button" class="sbtn" id="sOpen" aria-label="Search orders"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</button>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
   </div>
   <nav class="tabs" id="tabs">
@@ -80,6 +82,13 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 <div id="toast" role="status"></div>
 <div id="zoom" hidden><button type="button" class="zc" aria-label="Close">✕</button><figure><img alt=""><figcaption><div class="ps" id="zSku"></div><div class="pn" id="zName"></div></figcaption></figure></div>
 <input type="file" id="pimgPick" accept="image/*" hidden>
+<div id="srch" hidden><div class="sbox">
+  <div class="shead"><b style="font-size:18px">Search order</b><button type="button" class="btn x" id="sClose" aria-label="Close">✕</button></div>
+  <div class="scanbox"><div class="scan"><input id="sQ" class="awb" placeholder="AWB, Order ID or customer name" autocomplete="off" enterkeyhint="search"><button type="button" class="btn slate scanBtn">Scan</button></div>
+    <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Show the AWB barcode</span></div>
+    <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
+  <div class="list" id="sRes"></div>
+</div></div>
 
 <main>
 <div id="msg"></div>
@@ -174,6 +183,18 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 .lsel{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}.lsel input{width:20px;height:20px;min-height:0;accent-color:var(--slate)}
 .awbt{font-weight:600;color:var(--slate)}.nolbl{color:var(--warn)}
 #lPrev table{width:100%;border-collapse:collapse;font-size:13px}#lPrev td,#lPrev th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}#lPrev input{min-height:36px;padding:4px 8px;font-size:14px}
+
+.sbtn{margin-inline-start:auto;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid #33434d;background:#1f2b32;color:#fff;font-weight:600;cursor:pointer}
+.bar .me{margin-inline-start:0}
+#srch{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:12px}#srch[hidden]{display:none!important}
+#srch .sbox{background:var(--bg);width:min(720px,100%);max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px;padding:14px;display:grid;gap:10px;align-content:start}
+#srch .shead{display:flex;justify-content:space-between;align-items:center}#srch .x{min-height:40px;width:40px;padding:0}
+.tl{font-size:13px;color:var(--mute);display:grid;gap:2px;margin-top:6px}.tl b{color:var(--ink);font-weight:600}
+.pseg{display:flex;gap:6px;margin-bottom:12px}.pseg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.pseg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cx{border-left:5px solid var(--red)}
+.bi.auto{border-left:4px solid var(--slate)}.bi.ok{border-left:4px solid var(--ok)}.bi.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--bg))}
+.bi .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.bi .it{font-size:13px;color:var(--mute);margin-top:2px}
 #zoom{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px}#zoom[hidden]{display:none!important}
 #zoom figure{margin:0;max-width:min(560px,100%);background:var(--card);border-radius:14px;overflow:hidden}#zoom img{display:block;width:100%;max-height:70vh;object-fit:contain;background:#fff}
 #zoom figcaption{padding:12px 14px}#zoom .zc{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:20px;cursor:pointer}
@@ -184,6 +205,9 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 </style>
 <section id="t-pack" hidden>
   <div class="head"><div><h2>New orders to pack</h2><div class="mute">Tap <b>Pack</b> → weight &amp; size (optional) → <b>Ready</b>.</div></div></div>
+  <div class="pseg" role="tablist"><button type="button" class="on" data-pv="todo">To pack <span class="badge r" id="pvN" hidden></span></button><button type="button" data-pv="cancel">Cancelled <span class="badge r" id="pvC" hidden></span></button></div>
+  <div id="pvCancel" hidden><div class="mute" style="margin-bottom:10px">These orders were cancelled. <b>Do not pack or hand them over.</b> If one is already packed, open it and put the items back.</div><div class="list" id="cList"></div></div>
+  <div id="pvTodo">
   <div id="slotPack"></div>
   <div class="card" id="lblBar" hidden>
     <div class="lh"><b>Shipping labels</b><span class="mute" style="font-size:13px">Tick orders to choose, or download all.</span></div>
@@ -198,6 +222,7 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
   <div class="cards" id="packCards"></div>
   <h3 style="margin-top:26px">Packed by me today <span class="mute" id="myCount"></span></h3>
   <div class="list" id="myList"></div>
+  </div>
 </section>
 
 <!-- ============ shared form bits ============ -->
@@ -231,12 +256,13 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
         <div><label class="f" for="hBoy">Pickup boy name</label><input id="hBoy" required placeholder="e.g. Ramesh (Amazon)"></div>
         <div><label class="f" for="hWorker">Worker name</label><select id="hWorker" required></select></div>
       </div>
+      <div><label class="f" for="hCourier">Courier <span>— its packed orders are added below automatically</span></label><select id="hCourier"></select></div>
       <div><label class="f" for="hTime">Date &amp; time</label><div class="dt"><input id="hTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="hTime">● Live</button></div></div>
-      <div class="scanbox" data-multi="h"><label class="f" for="hAwb">AWB numbers <span>— scan one by one, each one is added to the list</span></label>
+      <div class="scanbox" data-multi="h"><label class="f" for="hAwb">AWB numbers <span>— scan to tick packed parcels, or add new ones</span></label>
         <div class="scan"><input id="hAwb" class="awb" placeholder="Scan or type AWB + Enter" enterkeyhint="done"><button type="button" class="btn" id="hAdd">Add</button><button type="button" class="btn slate scanBtn">Scan</button></div>
         <div class="cam" hidden><video playsinline muted></video><i class="aim"></i><span class="tip">Show each AWB barcode — it adds automatically</span></div>
         <div class="camfail mute" hidden>Live camera is blocked here. <label class="lnk">Take a photo instead<input type="file" accept="image/*" capture="environment"></label></div></div>
-      <div><div class="bhead"><b>Parcels in this handover: <span id="hN">0</span></b><button type="button" class="btn sm" id="hClear" hidden>Clear all</button></div>
+      <div><div class="bhead"><b>Parcels in this handover: <span id="hN">0</span> <span class="mute" id="hSc"></span></b><button type="button" class="btn sm" id="hClear" hidden>Clear all</button></div>
         <div class="list" id="hItems"></div></div>
       <button class="btn red full" type="submit" id="hBtn">Done</button>
     </form>
@@ -398,8 +424,8 @@ const GS=window.google&&google.script&&google.script.run;
 const api=(fn,...a)=>GS?new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a))
   :fetch(API_URL,{method:'POST',body:JSON.stringify({fn,args:a})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j.data});
 const errTxt=e=>String((e&&e.message)||e||'Error').replace(/^(Exception|Error):\s*/,'');
-const KEY={'New':'new','Ready':'ready','Handed Over':'handed','Returned':'return','RTO':'rto'};
-const LBL={new:'New',ready:'Ready',handed:'Handed over',return:'Returned',rto:'RTO'};
+const KEY={'New':'new','Ready':'ready','Handed Over':'handed','Returned':'return','RTO':'rto','Cancelled':'cancelled'};
+const LBL={new:'New',ready:'Ready',handed:'Handed over',return:'Returned',rto:'RTO',cancelled:'Cancelled'};
 const S={orders:[],hand:[],ret:[],workers:[],pending:[],filter:'all',q:'',v:'',live:false,raw:null};
 let isAdmin=false,pin='',worker='',tab='';
 try{worker=localStorage.getItem('es_worker')||''}catch(e){}
@@ -451,18 +477,18 @@ function merge(d){
 
 /* ---------- render ---------- */
 let packDeferred=false;
-function renderAll(){renderLbl();renderProducts();renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
+function renderAll(){renderCancel();renderSearch();renderLbl();renderProducts();renderOwner();renderApprove();renderPack();renderHand();renderRet();renderStock();
   $('#orderList').innerHTML=S.orders.slice(0,300).map(o=>`<option value="${esc(o.orderId)}">`).join('')}
 function renderOwner(){const O=S.orders;
   $('#kNew').textContent=O.filter(o=>o.status==='new').length;$('#kReady').textContent=O.filter(o=>o.status==='ready').length;
   $('#kHand').textContent=S.hand.filter(h=>isToday(h.at)).length;$('#kRet').textContent=S.ret.filter(r=>isToday(r.at)).length;$('#kAp').textContent=S.pending.length;
-  const F=[['all','All'],['new','New'],['ready','Ready'],['handed','Handed over'],['return','Returned'],['rto','RTO']];
+  const F=[['all','All'],['new','New'],['ready','Ready'],['handed','Handed over'],['return','Returned'],['rto','RTO'],['cancelled','Cancelled']];
   $('#fChips').innerHTML=F.map(([k,l])=>`<button type="button" class="chip${S.filter===k?' on':''}" data-f="${k}">${l} ${k==='all'?O.length:O.filter(o=>o.status===k).length}</button>`).join('');
   const q=S.q.toLowerCase(),L=O.filter(o=>(S.filter==='all'||o.status===S.filter)&&(!q||JSON.stringify([o.orderId,o.items,o.packedBy,o.awb]).toLowerCase().includes(q)));
   S.ownL=L;$('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${lselBox(o)}</div>${o.customer?`<div class="m">${esc(o.customer)}${o.pin?' · '+esc(o.pin):''}</div>`:''}<div>${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div>
     <div class="m">${[o.packedBy&&'Packed by '+esc(o.packedBy),dims(o),o.awb&&'AWB '+esc(o.awb)].filter(Boolean).join(' · ')}</div></div>
     <div class="r"><span class="pill s-${esc(o.status)}">${esc(LBL[o.status])}</span>${o.pending?'<span class="pill s-wait">Waiting</span>':''}<span class="m">${fmt(o.updatedAt||o.createdAt)}</span></div>
-    <div class="acts">${o.status!=='new'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
+    <div class="acts">${cancelBtn(o)}${o.status!=='new'&&o.status!=='cancelled'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
   const c={};O.filter(o=>o.packedBy&&isToday(o.readyAt)).forEach(o=>c[o.packedBy]=(c[o.packedBy]||0)+1);
   const e=Object.entries(c).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
   $('#wBars').innerHTML=e.length?e.map(([n,v])=>`<div class="b"><span>${esc(n)}</span><div class="tr"><i style="width:${v/mx*100}%"></i></div><b>${v}</b></div>`).join(''):'<div class="mute">Nothing packed yet today.</div>';
@@ -499,7 +525,7 @@ function renderPack(){const G=packGroups();
   $('#packCards').innerHTML=G.map(([k,os])=>{const o=os[0],many=os.length>1,nItems=os.reduce((a,x)=>a+(x.items||[]).reduce((b,i)=>b+(+i.qty||1),0),0);
     return `<div class="oc${many?' grp':''}${keep[k]?' open':''}" data-id="${esc(k)}">
     ${o.customer||many?`<div class="cust">${o.customer?`<b>${esc(o.customer)}</b>`:''}${o.pin?`<span class="mute">${esc(o.pin)}</span>`:''}${many?`<span class="pill s-ready">${os.length} orders · pack together</span>`:''}</div>`:''}
-    ${os.map(x=>`<div class="ordh">${lselBox(x)}${x.awb?` · <span class="awbt">AWB ${esc(x.awb)}${x.courier?' · '+esc(x.courier):''}</span>`:''}${x.awb&&!x.hasLabel?' · <span class="nolbl">no label file</span>':''}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
+    ${os.map(x=>`<div class="ordh">${lselBox(x)}${x.awb?` · <span class="awbt">AWB ${esc(x.awb)}${x.courier?' · '+esc(x.courier):''}</span>`:''}${x.awb&&!x.hasLabel?' · <span class="nolbl">no label file</span>':''}${isAdmin?` · <button type="button" class="lnk2" style="padding:0" data-cancel="${esc(x.orderId)}">Cancel order</button>`:''}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
     <div class="meta" style="margin-top:6px">${esc([o.shipLevel,o.city,o.state].filter(Boolean).join(' · '))}${nItems>1?` · <b>${nItems} pieces total</b>`:''}</div>
     <button class="btn full pkb" data-open type="button" style="margin-top:10px">Pack</button>
     <div class="pk"><div class="dl"><span>Weight kg</span><span>L cm</span><span>W cm</span><span>H cm</span></div>
@@ -606,31 +632,94 @@ $('#packCards').addEventListener('click',async e=>{const o=e.target.closest('[da
   try{const ids=b.dataset.ready.split('|');await api('markReadyMany',ids,worker,v);b.closest('.oc').classList.remove('open');toast(`Marked Ready ✓${ids.length>1?' — '+ids.length+' orders':''} (sent for approval)`)}
   catch(err){b.disabled=false;b.textContent='Ready ✓';toast(errTxt(err))}refresh(true)});
 
-/* ---------- handover (many AWBs per pickup) ---------- */
-let batch=[],dupArmed='',clrArmed=false;try{batch=JSON.parse(localStorage.getItem('es_batch')||'[]')}catch(_){}
-const saveBatch=()=>{try{localStorage.setItem('es_batch',JSON.stringify(batch))}catch(_){}};
-function renderBatch(flash){$('#hN').textContent=batch.length;$('#hClear').hidden=!batch.length;
-  $('#hItems').innerHTML=batch.map((b,i)=>{const d=S.hand.find(x=>x.awb===b.awb);
-    return `<div class="bi${d?' dup':''}${flash===b.awb?' flash':''}"><span class="n">${batch.length-i}</span><div><div class="aw">${esc(b.awb)}</div>${d?`<div class="w">Already handed over ${fmt(d.time||d.at)}${d.pending?' (waiting approval)':''}</div>`:''}<input placeholder="Order ID (optional)" list="orderList" data-oid="${i}" value="${esc(b.orderId||'')}"></div><button type="button" class="btn x" data-rm="${i}" aria-label="Remove">✕</button></div>`}).join('')||empty('No parcels yet — tap Scan and show each AWB barcode.');
-  const btn=$('#hBtn');if(btn.textContent!=='Saving…'){btn.textContent=batch.length?`Done — save ${batch.length} parcel${batch.length>1?'s':''}`:'Done';btn.disabled=!batch.length}}
-function addAwb(code){code=String(code||'').trim();if(!code)return false;
-  if(batch.some(b=>b.awb===code)){toast('Already in list: '+code);return false}
-  batch.unshift({awb:code,orderId:''});saveBatch();renderBatch(code);toast(`Added #${batch.length}: ${code}`);return true}
+/* ---------- handover: packed orders of the courier come in automatically; scan to tick, or add new AWBs ---------- */
+const ls=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v??d}catch(_){return d}},lss=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+let batch=ls('es_batch',[]),hScan=new Set(ls('es_hscan',[])),hSkip=new Set(ls('es_hskip',[])),dupArmed='',clrArmed=false;
+const saveBatch=()=>{lss('es_batch',batch);lss('es_hscan',[...hScan]);lss('es_hskip',[...hSkip])};
+const byAwb=a=>S.orders.find(o=>o.awb&&o.awb===a);
+function courierOpts(){const sel=$('#hCourier'),cur=ls('es_hcourier','');const cs=[...new Set(S.orders.filter(o=>o.awb&&o.courier).map(o=>o.courier))].sort();
+  const val=cur&&(cur==='*'||cur==='-'||cs.includes(cur))?cur:(cs.find(c=>/delhivery/i.test(c))||(cs.length?cs[0]:'*'));
+  sel.innerHTML=cs.map(c=>`<option${c===val?' selected':''}>${esc(c)}</option>`).join('')+`<option value="*"${val==='*'?' selected':''}>All couriers</option><option value="-"${val==='-'?' selected':''}>None — scan only</option>`;sel.value=val}
+$('#hCourier').addEventListener('change',e=>{lss('es_hcourier',e.target.value);renderBatch()});
+function autoList(){const c=$('#hCourier').value,handed=new Set(S.hand.map(x=>x.awb));if(c==='-')return [];
+  return S.orders.filter(o=>o.status==='ready'&&o.awb&&!handed.has(o.awb)&&!hSkip.has(o.awb)&&!batch.some(b=>b.awb===o.awb)&&(c==='*'||(o.courier||'').toLowerCase()===c.toLowerCase())).sort(bySku)}
+function hRows(){return [...batch.map(b=>({awb:b.awb,orderId:b.orderId||((byAwb(b.awb)||{}).orderId)||'',manual:true})),...autoList().map(o=>({awb:o.awb,orderId:o.orderId,auto:true}))]}
+function renderBatch(flash){if(typing($('#hItems')))return;courierOpts();const R=hRows(),sc=R.filter(r=>hScan.has(r.awb)).length;
+  $('#hN').textContent=R.length;$('#hSc').textContent=R.length?`· ${sc} scanned`:'';$('#hClear').hidden=!R.length;
+  $('#hItems').innerHTML=R.map((r,i)=>{const o=byAwb(r.awb)||(r.orderId&&S.orders.find(x=>x.orderId===r.orderId)),d=S.hand.find(x=>x.awb===r.awb),cx=o&&o.status==='cancelled',scn=hScan.has(r.awb);
+    const tags=[r.auto?'<span class="pill s-ready">Packed ✓</span>':'',scn?'<span class="pill s-handed">Scanned ✓</span>':r.auto?'<span class="pill" style="background:var(--line)">Not scanned</span>':'',
+      cx?'<span class="pill s-cancelled">CANCELLED — do not hand over</span>':'',o&&o.status==='new'?'<span class="pill s-wait">Not packed yet</span>':'',
+      d?`<span class="pill s-wait">Already handed ${fmt(d.time||d.at)}${d.pending?' (waiting)':''}</span>`:''].join('');
+    return `<div class="bi${cx?' bad':scn?' ok':r.auto?' auto':''}${d?' dup':''}${flash===r.awb?' flash':''}"><span class="n">${i+1}</span><div><div class="aw">${esc(r.awb)}</div>
+      ${o?`<div class="it">Order ${esc(o.orderId)} · ${itemsTxt(o)}</div>`:''}<div class="tags">${tags}</div>
+      ${r.manual&&!o?`<input placeholder="Order ID (optional)" list="orderList" data-oid="${esc(r.awb)}" value="${esc(r.orderId||'')}">`:''}</div>
+      <button type="button" class="btn x" data-rm="${esc(r.awb)}" aria-label="Remove">✕</button></div>`}).join('')||empty('No packed parcels for this courier yet. Tap Scan to add AWBs.');
+  const btn=$('#hBtn');if(btn.textContent!=='Saving…'){btn.textContent=R.length?`Done — hand over ${R.length} parcel${R.length>1?'s':''}`:'Done';btn.disabled=!R.length}}
+function addAwb(code){code=String(code||'').trim();if(!code)return false;const o=byAwb(code);
+  if(o&&o.status==='cancelled'){toast('⚠ CANCELLED order '+o.orderId+' — do not hand over');try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(_){}return false}
+  const R=hRows();if(R.some(r=>r.awb===code)){if(!hScan.has(code)){hScan.add(code);saveBatch();renderBatch(code);toast('✓ Already in list — ticked');return true}toast('Already scanned: '+code);return false}
+  hSkip.delete(code);batch.unshift({awb:code,orderId:o?o.orderId:''});hScan.add(code);saveBatch();renderBatch(code);toast(o?`Added: order ${o.orderId}`:`Added new AWB: ${code}`);return true}
 const addTyped=()=>{const i=$('#hAwb');if(addAwb(i.value)){i.value=''}i.focus()};
 $('#hAwb').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTyped()}});
 $('#hAdd').addEventListener('click',addTyped);
-$('#hItems').addEventListener('input',e=>{const t=e.target.closest('[data-oid]');if(t){batch[+t.dataset.oid].orderId=t.value.trim();saveBatch()}});
-$('#hItems').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){batch.splice(+b.dataset.rm,1);saveBatch();renderBatch()}});
+$('#hItems').addEventListener('input',e=>{const t=e.target.closest('[data-oid]');if(t){const b=batch.find(x=>x.awb===t.dataset.oid);if(b){b.orderId=t.value.trim();saveBatch()}}});
+$('#hItems').addEventListener('focusout',()=>setTimeout(()=>{if(!typing($('#hItems')))renderBatch()},50));
+$('#hItems').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const a=b.dataset.rm,i=batch.findIndex(x=>x.awb===a);
+  if(i>=0)batch.splice(i,1);else hSkip.add(a);hScan.delete(a);saveBatch();renderBatch()});
 $('#hClear').addEventListener('click',()=>{const b=$('#hClear');if(!clrArmed){clrArmed=true;b.textContent='Tap again to clear';setTimeout(()=>{clrArmed=false;b.textContent='Clear all'},3000);return}
-  clrArmed=false;b.textContent='Clear all';batch=[];saveBatch();renderBatch()});
+  clrArmed=false;b.textContent='Clear all';hRows().forEach(r=>{if(r.auto)hSkip.add(r.awb)});batch=[];hScan.clear();saveBatch();renderBatch()});
 $('#hForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#hWorker').value){toast('Select worker name');return}
-  if($('#hAwb').value.trim())addTyped();if(!batch.length){toast('Scan at least one AWB');return}
-  const dups=batch.filter(b=>S.hand.some(x=>x.awb===b.awb)).length,key='d'+batch.length;
+  if($('#hAwb').value.trim())addTyped();const R=hRows();if(!R.length){toast('No parcels in the list');return}
+  const bad=R.filter(r=>{const o=byAwb(r.awb)||S.orders.find(x=>x.orderId===r.orderId);return o&&o.status==='cancelled'});
+  if(bad.length){toast(`Remove ${bad.length} CANCELLED order${bad.length>1?'s':''} first`);return}
+  const dups=R.filter(r=>S.hand.some(x=>x.awb===r.awb)).length,key='d'+R.length;
   if(dups&&dupArmed!==key){dupArmed=key;toast(`${dups} AWB already handed over before — press Done again to save anyway`);return}
   stopScan();const btn=$('#hBtn');btn.disabled=true;btn.textContent='Saving…';
-  try{const r=await api('addHandovers',{pickupBoy:$('#hBoy').value.trim(),worker:$('#hWorker').value,time:timeOf('hTime'),items:batch.slice().reverse()});
-    toast(`${r.saved} parcel${r.saved>1?'s':''} saved ✓ (sent for approval)`);batch=[];saveBatch();dupArmed='';refresh(true)}
+  try{const r=await api('addHandovers',{pickupBoy:$('#hBoy').value.trim(),worker:$('#hWorker').value,time:timeOf('hTime'),items:R.slice().reverse().map(x=>({awb:x.awb,orderId:x.orderId}))});
+    toast(`${r.saved} parcel${r.saved>1?'s':''} handed to ${$('#hBoy').value.trim()} ✓ (sent for approval)`+(r.cancelled&&r.cancelled.length?` · ${r.cancelled.length} cancelled skipped`:''));
+    batch=[];hScan.clear();hSkip.clear();saveBatch();dupArmed='';refresh(true)}
   catch(err){toast(errTxt(err))}btn.textContent='';renderBatch()});
+
+/* ---------- cancel order (owner) + cancelled list ---------- */
+const cancelBtn=o=>!isAdmin?'':o.status==='cancelled'?`<button type="button" class="btn sm" data-uncancel="${esc(o.orderId)}">Undo cancel</button>`
+  :(o.status==='new'||o.status==='ready')?`<button type="button" class="btn sm" data-cancel="${esc(o.orderId)}" style="color:var(--red);border-color:var(--red)">Cancel order</button>`:'';
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-cancel],[data-uncancel]');if(!b||!needOwner())return;e.preventDefault();
+  const id=b.dataset.cancel||b.dataset.uncancel,undo=!!b.dataset.uncancel,lbl=undo?'Undo cancel':'Cancel order';
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=undo?'Tap again to undo':'Tap again to cancel';setTimeout(()=>{if(b.isConnected&&b.dataset.armed==='1'){b.dataset.armed='';b.textContent=lbl}},3000);return}
+  b.dataset.armed='';b.disabled=true;b.textContent='Saving…';
+  try{if(undo){await api('uncancelOrder',pin,id);toast('Order '+id+' is back in New')}
+    else{const r=await api('cancelOrder',pin,id,'Cancelled by customer');toast('Order '+id+' cancelled'+(r.removed?` · ${r.removed} waiting entr${r.removed>1?'ies':'y'} removed`:''))}
+    S.lsel.delete(id);refresh(true)}catch(err){toast(errTxt(err));b.disabled=false;b.textContent=lbl}});
+let pv='todo';
+$$('.pseg [data-pv]').forEach(b=>b.addEventListener('click',()=>{pv=b.dataset.pv;$$('.pseg [data-pv]').forEach(x=>x.classList.toggle('on',x===b));$('#pvTodo').hidden=pv!=='todo';$('#pvCancel').hidden=pv!=='cancel';renderLbl()}));
+function renderCancel(){const C=S.orders.filter(o=>o.status==='cancelled').sort((a,b)=>(b.cancelAt||0)-(a.cancelAt||0)),rec=C.filter(o=>Date.now()-(o.cancelAt||0)<3*864e5).length;
+  $('#pvC').textContent=rec;$('#pvC').hidden=!rec;const n=packGroups().length;$('#pvN').textContent=n;$('#pvN').hidden=!n;
+  $('#cList').innerHTML=C.slice(0,100).map(o=>`<div class="item cx"><div><div class="t">Order ${esc(o.orderId)} <span class="pill s-cancelled">Cancelled</span></div>
+    <div class="m">${o.awb?'AWB '+esc(o.awb)+(o.courier?' · '+esc(o.courier):'')+' · ':''}cancelled ${fmt(o.cancelAt||o.updatedAt)}${o.packedBy?' · was packed by '+esc(o.packedBy):''}</div>
+    ${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div><div class="r">${cancelBtn(o)}</div></div>`).join('')||empty('No cancelled orders.')}
+
+/* ---------- search (AWB / Order ID / customer) ---------- */
+function openSearch(){$('#srch').hidden=false;$('#sQ').value='';renderSearch();setTimeout(()=>$('#sQ').focus(),50)}
+function closeSearch(){stopScan();$('#srch').hidden=true}
+$('#sOpen').addEventListener('click',openSearch);$('#sClose').addEventListener('click',closeSearch);
+$('#srch').addEventListener('click',e=>{if(e.target.id==='srch')closeSearch()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#srch').hidden)closeSearch()});
+$('#sQ').addEventListener('input',renderSearch);
+function renderSearch(){if($('#srch').hidden)return;const raw=$('#sQ').value.trim(),q=raw.toLowerCase(),qd=raw.replace(/\s+/g,'');
+  if(raw.length<3){$('#sRes').innerHTML='<div class="mute">Type at least 3 letters or digits — e.g. last digits of the AWB or Order ID — or tap Scan.</div>';return}
+  const L=S.orders.filter(o=>o.orderId.includes(qd)||(o.awb&&o.awb.includes(qd))||(o.customer&&o.customer.toLowerCase().includes(q))).slice(0,25);
+  const extra=S.hand.filter(x=>x.awb.includes(qd)&&!L.some(o=>o.awb===x.awb)).slice(0,10);
+  $('#sRes').innerHTML=L.map(o=>{const hd=o.awb&&S.hand.find(x=>x.awb===o.awb),rt=S.ret.find(x=>(o.awb&&x.awb===o.awb)||(x.orderId&&x.orderId===o.orderId));
+    return `<div class="item${o.status==='cancelled'?' cx':''}"><div><div class="t">Order ${esc(o.orderId)} <span class="pill s-${esc(o.status)}">${esc(LBL[o.status])}</span>${o.pending?' <span class="pill s-wait">Waiting approval</span>':''}</div>
+      <div class="m">${[o.awb&&'AWB '+esc(o.awb),o.courier&&esc(o.courier),o.customer&&esc(o.customer),o.pin&&esc(o.pin)].filter(Boolean).join(' · ')}</div>
+      ${(o.items||[]).map(i=>itemBlock(i,1)).join('')}
+      <div class="tl"><span>Added <b>${fmt(o.createdAt)}</b></span>${o.packedBy?`<span>Packed by <b>${esc(o.packedBy)}</b> ${fmt(o.readyAt)}</span>`:''}
+        ${hd?`<span>Handed to <b>${esc(hd.pickupBoy)}</b> by ${esc(hd.worker)} ${fmt(hd.time||hd.at)}${hd.pending?' (waiting approval)':''}</span>`:''}
+        ${rt?`<span>${rt.type==='rto'?'RTO':'Return'} received ${fmt(rt.time||rt.at)} · ${esc(rt.condition)}</span>`:''}
+        ${o.status==='cancelled'?`<span style="color:var(--red)"><b style="color:var(--red)">Cancelled</b> ${fmt(o.cancelAt)} — do not pack or hand over</span>`:''}</div>
+      ${isAdmin?`<div class="acts" style="margin-top:8px">${cancelBtn(o)}</div>`:''}</div></div>`}).join('')
+    +extra.map(x=>`<div class="item"><div><div class="t">AWB ${esc(x.awb)} <span class="pill s-handed">Handed over</span></div><div class="m">To ${esc(x.pickupBoy)} by ${esc(x.worker)} · ${fmt(x.time||x.at)}${x.pending?' (waiting approval)':''}${x.orderId?' · Order '+esc(x.orderId):''}</div></div></div>`).join('')
+    ||empty('No order found for “'+esc(raw)+'”.')}
 
 /* ---------- returns / RTO (many AWBs, condition + photos per parcel) ---------- */
 const CONDS=['Good — can resell','Box damaged, item OK','Item damaged','Item missing / empty box','Wrong item received','Used / tampered'];
@@ -861,7 +950,7 @@ function lselBox(o){return (o.awb||o.hasLabel)?`<label class="lsel"><input type=
 const lScope=()=>tab==='owner'?(S.ownL||[]):S.orders.filter(o=>o.status==='new');
 function renderLbl(){const bar=$('#lblBar'),slot=tab==='owner'?$('#slotOwn'):$('#slotPack');if(slot&&bar.parentElement!==slot)slot.appendChild(bar);
   const f=lFmt(),all=lScope().filter(o=>lOk(o,f)),sel=all.filter(o=>S.lsel.has(o.orderId));
-  bar.hidden=!S.orders.some(o=>o.awb||o.hasLabel);$('#lblSmall').hidden=f!=='small';
+  bar.hidden=!S.orders.some(o=>o.awb||o.hasLabel)||(tab==='pack'&&pv==='cancel');$('#lblSmall').hidden=f!=='small';
   $('#lblDlSel').textContent=`Download selected (${sel.length})`;$('#lblDlSel').disabled=!sel.length;
   $('#lblDlAll').textContent=`Download all (${all.length})`;$('#lblDlAll').disabled=!all.length;
   $('#lblSelAll').textContent=all.length&&sel.length===all.length?'Clear selection':'Select all'}
