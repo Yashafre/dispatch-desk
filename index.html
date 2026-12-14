@@ -64,7 +64,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.7</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.8</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <button type="button" class="sbtn" id="sOpen" aria-label="Search orders"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</button>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
@@ -195,6 +195,8 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 .lopt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}.lopt input[type=text]{width:auto;flex:1;min-width:140px;min-height:40px}
 .lsel{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}.lsel input{width:20px;height:20px;min-height:0;accent-color:var(--slate)}
 .awbt{font-weight:600;color:var(--slate)}.nolbl{color:var(--warn)}
+#ipPrev table{width:100%;border-collapse:collapse;font-size:13px}#ipPrev td,#ipPrev th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.ipn{color:var(--ok);font-weight:700}.ipu{color:var(--slate);font-weight:700}.ips{color:var(--warn);font-weight:700}
 #lPrev table{width:100%;border-collapse:collapse;font-size:13px}#lPrev td,#lPrev th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}#lPrev input{min-height:36px;padding:4px 8px;font-size:14px}
 
 .sbtn{margin-inline-start:auto;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid #33434d;background:#1f2b32;color:#fff;font-weight:600;cursor:pointer}
@@ -389,6 +391,14 @@ details.add summary{cursor:pointer;font-weight:700;list-style:none;display:flex;
         <div id="lStat" class="mute"></div>
         <div id="lPrev" class="scroll"></div>
         <button class="btn red" type="submit" id="lBtn" disabled>Add orders with labels</button>
+      </form>
+      <form class="card" id="ipForm" autocomplete="off">
+        <h3>Upload India Post label PDF</h3>
+        <div class="mute" style="margin-top:-6px">Tracking IDs (e.g. AM773389872IN) are matched to orders by Order ID. Courier is set to India Post. Packed orders — even those waiting for approval — move to Handover → India Post. Orders not in the tool are added to “To pack”. Orders that already have an AWB are skipped.</div>
+        <input type="file" id="ipFile" accept="application/pdf,.pdf">
+        <div id="ipStat" class="mute"></div>
+        <div id="ipPrev" class="scroll"></div>
+        <button class="btn red" type="submit" id="ipBtn" disabled>Apply tracking IDs</button>
       </form>
       <form class="card" id="uForm">
         <h3>Upload Amazon order report</h3>
@@ -957,6 +967,56 @@ $('#lForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner
     for(const id of ids){b.textContent=`Saving labels ${n+1}/${ids.length}…`;try{await api('uploadLabel',pin,{orderId:id,data:u8b64(crops[id])});lblCache.set(id,crops[id]);n++}catch(_){}}
     toast(`${res.added} new orders · ${res.updated||0} updated with AWB · ${n} labels saved`);lData=null;$('#lFile').value='';$('#lStat').textContent=`Done: ${res.added} orders added, ${n} labels saved. Workers can see them in Pack.`;renderLPrev();refresh(true)}
   catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders with labels'});
+
+/* owner: India Post label PDF → tracking ID per order */
+const IP='India Post';let ipData=null;
+async function readIndiaPost(file,prog){await pdfjsReady();const bytes=new Uint8Array(await file.arrayBuffer());
+  const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise,recs=[];
+  for(let p=1;p<=pdf.numPages;p++){prog(`Reading page ${p} of ${pdf.numPages}…`);const page=await pdf.getPage(p),tc=await page.getTextContent();
+    const raw=tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join(''),flat=raw.replace(/\s+/g,' ');
+    const tr=flat.match(/\b([A-Z]{2}\d{9}IN)\b/),rc=raw.match(/RECEIVER\s*:\s*([^\n]+)/i),pn=(flat.split(/RECEIVER\s*:/i)[1]||'').match(/INDIA\s*-\s*(\d{6})/);
+    const its=tc.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]})),hd=k=>its.find(i=>i.s.toUpperCase()===k);
+    const hO=hd('ORDER ID'),hP=hd('PRODUCT NAME'),hS=hd('SKU'),hQ=hd('QTY'),orders=new Map();
+    if(hO&&hP&&hS&&hQ){const below=its.filter(i=>i.y<hO.y-1),stopY=below.filter(i=>/Jalgaon|ChargedWeight|grievance|H\.O\s*\(/i.test(i.s)).reduce((m,i)=>Math.max(m,i.y),-1e9);
+      const body=below.filter(i=>i.y>stopY+1&&i.y>hO.y-120).sort((a,b)=>b.y-a.y||a.x-b.x);
+      const col=i=>i.x>=hQ.x-3?'q':i.x>=hS.x-3?'s':i.x>=hP.x-3?'p':'o';
+      const rows=body.filter(i=>col(i)==='o'&&/\d{3}-\d{7}-\d{7}/.test(i.s)).map(i=>({id:i.s.match(/\d{3}-\d{7}-\d{7}/)[0],y:i.y,p:[],s:[],q:[]}));
+      for(const i of body){const c=col(i);if(c==='o')continue;let r=null;for(const R of rows)if(R.y>=i.y-.5)r=R;(r||rows[0])&&(r||rows[0])[c].push(i.s)}
+      for(const r of rows){let sku=r.s.join(' ').replace(/\s+/g,' ').trim(),product=r.p.join(' ').replace(/\s+/g,' ').replace(/\.{3}$/,'').trim();const k=findKey(sku);
+        if(k){sku=k;product=(S.pnames&&S.pnames.get(k))||product}
+        if(!orders.has(r.id))orders.set(r.id,[]);orders.get(r.id).push({sku,product,qty:parseInt(r.q.join(''),10)||1})}}
+    else{const m=flat.match(/\b(\d{3}-\d{7}-\d{7})\b/);if(m)orders.set(m[1],[])}
+    if(!orders.size)recs.push({page:p-1,track:tr?tr[1]:'',orderId:'',customer:'',pin:'',items:[]});
+    for(const [id,items] of orders)recs.push({page:p-1,track:tr?tr[1]:'',orderId:id,customer:rc?rc[1].replace(/\s+/g,' ').trim():'',pin:pn?pn[1]:'',items})}
+  return {bytes,recs}}
+function ipPlan(r){if(!r.orderId)return ['skip','No order ID on this page'];if(!r.track)return ['skip','No tracking ID found'];
+  if(ipData&&ipData.recs.filter(x=>x.orderId===r.orderId).length>1&&ipData.recs.find(x=>x.orderId===r.orderId)!==r)return ['skip','Repeated in this file'];
+  const o=S.orders.find(x=>x.orderId===r.orderId);if(!o)return ['new','New order → To pack'];
+  if(o.status==='cancelled')return ['skip','Cancelled order'];if(['handed','return','rto'].includes(o.status))return ['skip','Already '+LBL[o.status]];
+  if(o.awb)return ['skip','Already has AWB '+o.awb];
+  return ['upd',o.status==='new'?'Tracking added — still to pack':'Tracking added → Handover ('+IP+')'+(o.pending?' · waiting approval':'')]}
+function renderIP(){if(!ipData){$('#ipPrev').innerHTML='';$('#ipBtn').disabled=true;return}const R=ipData.recs,plans=R.map(ipPlan);
+  $('#ipPrev').innerHTML=`<table><thead><tr><th>#</th><th>Tracking ID</th><th>Order ID</th><th>SKU (Qty)</th><th>What happens</th></tr></thead><tbody>${R.map((r,i)=>{const [k,t]=plans[i];
+    return `<tr><td>${i+1}</td><td><b>${esc(r.track||'—')}</b></td><td>${esc(r.orderId||'—')}${r.customer?`<div class="mute" style="font-size:12px">${esc(r.customer)}${r.pin?' · '+esc(r.pin):''}</div>`:''}</td>
+      <td>${r.items.map(it=>`( ${esc(it.sku)} ) (Qty: ${esc(it.qty)})`).join('<br>')||'—'}</td><td class="${k==='new'?'ipn':k==='upd'?'ipu':'ips'}">${esc(t)}</td></tr>`}).join('')}</tbody></table>`;
+  const n=plans.filter(x=>x[0]!=='skip').length;$('#ipBtn').disabled=!n;$('#ipBtn').textContent=n?`Apply tracking IDs (${n})`:'Nothing to apply'}
+$('#ipFile').addEventListener('change',async e=>{const f=e.target.files[0];ipData=null;renderIP();if(!f)return;
+  try{if(!S.pnames)await loadProducts(S.pv||'x');const r=await readIndiaPost(f,t=>$('#ipStat').textContent=t);ipData=r;
+    const pl=r.recs.map(ipPlan),c=k=>pl.filter(x=>x[0]===k).length;
+    $('#ipStat').innerHTML=`${r.recs.length} label${r.recs.length!==1?'s':''} read · <b class="ipu">${c('upd')} existing orders get tracking</b> · <b class="ipn">${c('new')} new orders</b>`+(c('skip')?` · <b class="ips">${c('skip')} skipped</b>`:'');renderIP()}
+  catch(err){$('#ipStat').textContent='Could not read this PDF: '+errTxt(err)}});
+$('#ipForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!ipData)return;const b=$('#ipBtn');b.disabled=true;
+  const nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),use=ipData.recs.filter(r=>ipPlan(r)[0]!=='skip');
+  try{b.textContent='Saving tracking IDs…';
+    const res=await api('addOrders',pin,use.map(r=>({orderId:r.orderId,awb:r.track,courier:IP,customer:r.customer,pin:r.pin,ckey:(r.customer||r.pin)?[nz(r.customer),nz(r.pin),''].join('|'):'',shipLevel:IP,items:r.items})));
+    const ok=new Set((res.results||[]).filter(x=>x.action!=='skipped').map(x=>x.id)),skipped=(res.results||[]).filter(x=>x.action==='skipped');
+    b.textContent='Saving labels…';await lib('pdflib');const src=await PDFLib.PDFDocument.load(ipData.bytes);let n=0;
+    for(const r of use){if(!ok.has(r.orderId))continue;b.textContent=`Saving labels ${n+1}/${ok.size}…`;
+      try{const d=await PDFLib.PDFDocument.create(),[pg]=await d.copyPages(src,[r.page]);d.addPage(pg);const bytes=await d.save();await api('uploadLabel',pin,{orderId:r.orderId,data:u8b64(bytes)});lblCache.set(r.orderId,bytes);n++}catch(_){}}
+    toast(`${res.updated||0} orders got tracking · ${res.added} new orders · ${n} labels saved`);
+    $('#ipStat').innerHTML=`Done: <b class="ipu">${res.updated||0} tracking IDs added</b>, <b class="ipn">${res.added} new orders</b>, ${n} labels saved.`+(skipped.length?` <b class="ips">Skipped: ${skipped.map(x=>esc(x.id)+' ('+esc(x.reason)+')').join(', ')}</b>`:'')+' Workers: Handover → choose “India Post”.';
+    ipData=null;$('#ipFile').value='';renderIP();refresh(true)}
+  catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Apply tracking IDs'});
 
 /* label download bar (Pack tab + Overview) */
 S.lsel=new Set();const lblCache=new Map();
