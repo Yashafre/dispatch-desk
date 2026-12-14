@@ -64,7 +64,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.8</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.10</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <button type="button" class="sbtn" id="sOpen" aria-label="Search orders"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</button>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
@@ -274,7 +274,7 @@ label.f{display:block;font-size:14px;font-weight:700;margin:0 0 5px}label.f span
         <div><label class="f" for="hBoy">Pickup boy name</label><input id="hBoy" required placeholder="e.g. Ramesh (Amazon)"></div>
         <div><label class="f" for="hWorker">Worker name</label><select id="hWorker" required></select></div>
       </div>
-      <div><label class="f" for="hCourier">Courier <span>— its packed orders are added below automatically</span></label><select id="hCourier"></select></div>
+      <div><label class="f">Courier <span>— choose whose pickup this is; its packed parcels are added below</span></label><select id="hCourier"></select><div class="note" id="hCourNote"></div></div>
       <div><label class="f" for="hTime">Date &amp; time</label><div class="dt"><input id="hTime" type="datetime-local"><button type="button" class="btn liveT on" data-live="hTime">● Live</button></div></div>
       <div class="scanbox" data-multi="h"><label class="f" for="hAwb">AWB numbers <span>— scan to tick packed parcels, or add new ones</span></label>
         <div class="scan"><input id="hAwb" class="awb" placeholder="Scan or type AWB + Enter" enterkeyhint="done"><button type="button" class="btn" id="hAdd">Add</button><button type="button" class="btn slate scanBtn">Scan</button></div>
@@ -663,9 +663,13 @@ const ls=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return 
 let batch=ls('es_batch',[]),hScan=new Set(ls('es_hscan',[])),hSkip=new Set(ls('es_hskip',[])),dupArmed='',clrArmed=false;
 const saveBatch=()=>{lss('es_batch',batch);lss('es_hscan',[...hScan]);lss('es_hskip',[...hSkip])};
 const byAwb=a=>S.orders.find(o=>o.awb&&o.awb===a);
-function courierOpts(){const sel=$('#hCourier'),cur=ls('es_hcourier','');const cs=[...new Set(S.orders.filter(o=>o.awb&&o.courier).map(o=>o.courier))].sort();
-  const val=cur&&(cur==='*'||cur==='-'||cs.includes(cur))?cur:(cs.find(c=>/delhivery/i.test(c))||(cs.length?cs[0]:'*'));
-  sel.innerHTML=cs.map(c=>`<option${c===val?' selected':''}>${esc(c)}</option>`).join('')+`<option value="*"${val==='*'?' selected':''}>All couriers</option><option value="-"${val==='-'?' selected':''}>None — scan only</option>`;sel.value=val}
+function hReady(c){const handed=new Set(S.hand.map(x=>x.awb));return S.orders.filter(o=>o.status==='ready'&&o.awb&&!handed.has(o.awb)&&!hSkip.has(o.awb)&&(c==='*'||(o.courier||'').toLowerCase()===String(c).toLowerCase()))}
+function courierOpts(){const sel=$('#hCourier'),cur=ls('es_hcourier','');const cs=[...new Set(S.orders.filter(o=>o.awb&&o.courier).map(o=>o.courier))].sort(),n={};cs.forEach(c=>n[c]=hReady(c).length);
+  let val=cur&&(cur==='*'||cur==='-'||cs.includes(cur))?cur:'';
+  if(!val){const best=cs.slice().sort((a,b)=>n[b]-n[a])[0];val=best||'*'}
+  sel.innerHTML=cs.map(c=>`<option value="${esc(c)}">${esc(c)} (${n[c]} waiting)</option>`).join('')+`<option value="*">All couriers (${hReady('*').length} waiting)</option><option value="-">None — scan only</option>`;sel.value=val;
+  const other=cs.filter(c=>c!==val&&n[c]).map(c=>`${c} ${n[c]}`);
+  $('#hCourNote').textContent=val==='*'&&cs.filter(c=>n[c]).length>1?'Mixed couriers selected — hand these to one pickup boy only if he takes all of them.':(val!=='*'&&other.length?`Also packed & waiting: ${other.join(' · ')} — change the courier above to see them.`:'')}
 $('#hCourier').addEventListener('change',e=>{lss('es_hcourier',e.target.value);renderBatch()});
 function autoList(){const c=$('#hCourier').value,handed=new Set(S.hand.map(x=>x.awb));if(c==='-')return [];
   return S.orders.filter(o=>o.status==='ready'&&o.awb&&!handed.has(o.awb)&&!hSkip.has(o.awb)&&!batch.some(b=>b.awb===o.awb)&&(c==='*'||(o.courier||'').toLowerCase()===c.toLowerCase())).sort(bySku)}
@@ -980,33 +984,36 @@ async function readIndiaPost(file,prog){await pdfjsReady();const bytes=new Uint8
     if(hO&&hP&&hS&&hQ){const below=its.filter(i=>i.y<hO.y-1),stopY=below.filter(i=>/Jalgaon|ChargedWeight|grievance|H\.O\s*\(/i.test(i.s)).reduce((m,i)=>Math.max(m,i.y),-1e9);
       const body=below.filter(i=>i.y>stopY+1&&i.y>hO.y-120).sort((a,b)=>b.y-a.y||a.x-b.x);
       const col=i=>i.x>=hQ.x-3?'q':i.x>=hS.x-3?'s':i.x>=hP.x-3?'p':'o';
-      const rows=body.filter(i=>col(i)==='o'&&/\d{3}-\d{7}-\d{7}/.test(i.s)).map(i=>({id:i.s.match(/\d{3}-\d{7}-\d{7}/)[0],y:i.y,p:[],s:[],q:[]}));
+      const OID=/^(\d{3}-\d{7}-\d{7}|[A-Za-z0-9][A-Za-z0-9-]{5,29})$/;
+      const rows=body.filter(i=>col(i)==='o'&&OID.test(i.s.split(/\s+/)[0])).map(i=>({id:i.s.split(/\s+/)[0],y:i.y,p:[],s:[],q:[]}));
       for(const i of body){const c=col(i);if(c==='o')continue;let r=null;for(const R of rows)if(R.y>=i.y-.5)r=R;(r||rows[0])&&(r||rows[0])[c].push(i.s)}
       for(const r of rows){let sku=r.s.join(' ').replace(/\s+/g,' ').trim(),product=r.p.join(' ').replace(/\s+/g,' ').replace(/\.{3}$/,'').trim();const k=findKey(sku);
         if(k){sku=k;product=(S.pnames&&S.pnames.get(k))||product}
         if(!orders.has(r.id))orders.set(r.id,[]);orders.get(r.id).push({sku,product,qty:parseInt(r.q.join(''),10)||1})}}
     else{const m=flat.match(/\b(\d{3}-\d{7}-\d{7})\b/);if(m)orders.set(m[1],[])}
     if(!orders.size)recs.push({page:p-1,track:tr?tr[1]:'',orderId:'',customer:'',pin:'',items:[]});
-    for(const [id,items] of orders)recs.push({page:p-1,track:tr?tr[1]:'',orderId:id,customer:rc?rc[1].replace(/\s+/g,' ').trim():'',pin:pn?pn[1]:'',items})}
+    const cod=flat.match(/COD\s*-\s*COLLECT\s*Rs\.?\s*([\d,.]+)/i);
+    for(const [id,items] of orders)recs.push({page:p-1,cod:cod?cod[1]:'',track:tr?tr[1]:'',orderId:id,customer:rc?rc[1].replace(/\s+/g,' ').trim():'',pin:pn?pn[1]:'',items})}
   return {bytes,recs}}
 function ipPlan(r){if(!r.orderId)return ['skip','No order ID on this page'];if(!r.track)return ['skip','No tracking ID found'];
   if(ipData&&ipData.recs.filter(x=>x.orderId===r.orderId).length>1&&ipData.recs.find(x=>x.orderId===r.orderId)!==r)return ['skip','Repeated in this file'];
   const o=S.orders.find(x=>x.orderId===r.orderId);if(!o)return ['new','New order → To pack'];
   if(o.status==='cancelled')return ['skip','Cancelled order'];if(['handed','return','rto'].includes(o.status))return ['skip','Already '+LBL[o.status]];
+  if(o.awb&&o.awb===r.track)return ['done','Already done ✓ — tracking assigned'];
   if(o.awb)return ['skip','Already has AWB '+o.awb];
   return ['upd',o.status==='new'?'Tracking added — still to pack':'Tracking added → Handover ('+IP+')'+(o.pending?' · waiting approval':'')]}
 function renderIP(){if(!ipData){$('#ipPrev').innerHTML='';$('#ipBtn').disabled=true;return}const R=ipData.recs,plans=R.map(ipPlan);
   $('#ipPrev').innerHTML=`<table><thead><tr><th>#</th><th>Tracking ID</th><th>Order ID</th><th>SKU (Qty)</th><th>What happens</th></tr></thead><tbody>${R.map((r,i)=>{const [k,t]=plans[i];
-    return `<tr><td>${i+1}</td><td><b>${esc(r.track||'—')}</b></td><td>${esc(r.orderId||'—')}${r.customer?`<div class="mute" style="font-size:12px">${esc(r.customer)}${r.pin?' · '+esc(r.pin):''}</div>`:''}</td>
-      <td>${r.items.map(it=>`( ${esc(it.sku)} ) (Qty: ${esc(it.qty)})`).join('<br>')||'—'}</td><td class="${k==='new'?'ipn':k==='upd'?'ipu':'ips'}">${esc(t)}</td></tr>`}).join('')}</tbody></table>`;
-  const n=plans.filter(x=>x[0]!=='skip').length;$('#ipBtn').disabled=!n;$('#ipBtn').textContent=n?`Apply tracking IDs (${n})`:'Nothing to apply'}
+    return `<tr><td>${i+1}</td><td><b>${esc(r.track||'—')}</b></td><td>${esc(r.orderId||'—')}${r.customer?`<div class="mute" style="font-size:12px">${esc(r.customer)}${r.pin?' · '+esc(r.pin):''}</div>`:''}${r.cod?`<div class="ips" style="font-size:12px">COD ₹${esc(r.cod)}</div>`:''}</td>
+      <td>${r.items.map(it=>`( ${esc(it.sku)} ) (Qty: ${esc(it.qty)})`).join('<br>')||'—'}</td><td class="${k==='new'||k==='done'?'ipn':k==='upd'?'ipu':'ips'}">${esc(t)}</td></tr>`}).join('')}</tbody></table>`;
+  const n=plans.filter(x=>x[0]==='new'||x[0]==='upd').length;$('#ipBtn').disabled=!n;$('#ipBtn').textContent=n?`Apply tracking IDs (${n})`:'Nothing to apply'}
 $('#ipFile').addEventListener('change',async e=>{const f=e.target.files[0];ipData=null;renderIP();if(!f)return;
   try{if(!S.pnames)await loadProducts(S.pv||'x');const r=await readIndiaPost(f,t=>$('#ipStat').textContent=t);ipData=r;
     const pl=r.recs.map(ipPlan),c=k=>pl.filter(x=>x[0]===k).length;
-    $('#ipStat').innerHTML=`${r.recs.length} label${r.recs.length!==1?'s':''} read · <b class="ipu">${c('upd')} existing orders get tracking</b> · <b class="ipn">${c('new')} new orders</b>`+(c('skip')?` · <b class="ips">${c('skip')} skipped</b>`:'');renderIP()}
+    $('#ipStat').innerHTML=`${r.recs.length} label${r.recs.length!==1?'s':''} read · <b class="ipu">${c('upd')} existing orders get tracking</b> · <b class="ipn">${c('new')} new orders</b>`+(c('done')?` · <b class="ipn">${c('done')} already done ✓</b>`:'')+(c('skip')?` · <b class="ips">${c('skip')} skipped</b>`:'');renderIP()}
   catch(err){$('#ipStat').textContent='Could not read this PDF: '+errTxt(err)}});
 $('#ipForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!ipData)return;const b=$('#ipBtn');b.disabled=true;
-  const nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),use=ipData.recs.filter(r=>ipPlan(r)[0]!=='skip');
+  const nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),use=ipData.recs.filter(r=>['new','upd'].includes(ipPlan(r)[0]));
   try{b.textContent='Saving tracking IDs…';
     const res=await api('addOrders',pin,use.map(r=>({orderId:r.orderId,awb:r.track,courier:IP,customer:r.customer,pin:r.pin,ckey:(r.customer||r.pin)?[nz(r.customer),nz(r.pin),''].join('|'):'',shipLevel:IP,items:r.items})));
     const ok=new Set((res.results||[]).filter(x=>x.action!=='skipped').map(x=>x.id)),skipped=(res.results||[]).filter(x=>x.action==='skipped');
