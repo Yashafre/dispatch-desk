@@ -64,7 +64,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.5</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.7</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <button type="button" class="sbtn" id="sOpen" aria-label="Search orders"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</button>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
@@ -82,6 +82,19 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 <div id="toast" role="status"></div>
 <div id="zoom" hidden><button type="button" class="zc" aria-label="Close">✕</button><figure><img alt=""><figcaption><div class="ps" id="zSku"></div><div class="pn" id="zName"></div></figcaption></figure></div>
 <input type="file" id="pimgPick" accept="image/*" hidden>
+<div id="oedit" hidden><form class="sbox" id="oeForm" autocomplete="off">
+  <div class="shead"><b style="font-size:18px">Edit order</b><button type="button" class="btn x" id="oeClose" aria-label="Close">✕</button></div>
+  <div class="mute" id="oeNote" style="margin-top:-6px"></div>
+  <div class="two"><div><label class="f" for="oeId">Order ID</label><input id="oeId" required></div><div><label class="f" for="oeCust">Customer name</label><input id="oeCust"></div></div>
+  <div class="two"><div><label class="f" for="oePin">Pincode</label><input id="oePin" inputmode="numeric" maxlength="6"></div><div><label class="f" for="oeCity">City</label><input id="oeCity"></div></div>
+  <div class="two"><div><label class="f" for="oeState">State</label><input id="oeState"></div><div><label class="f" for="oeShip">Shipping</label><input id="oeShip" placeholder="e.g. Standard, Easy Ship"></div></div>
+  <div class="two"><div><label class="f" for="oeCour">Courier</label><input id="oeCour" list="courList" placeholder="e.g. Delhivery, India Post"></div><div><label class="f" for="oeAwb">AWB</label><input id="oeAwb" inputmode="numeric"></div></div>
+  <div><label class="f">Products</label><div class="list" id="oeItems"></div><button type="button" class="btn" id="oeAdd" style="margin-top:8px;width:100%">+ Add another product</button></div>
+  <button class="btn red" type="submit" id="oeSave">Save changes</button>
+  <button class="btn" type="button" id="oeDel" style="color:var(--red);border-color:var(--red)">Delete this order</button>
+  <div class="mute" style="font-size:13px;margin-top:-6px">Delete removes the order, its waiting entries and its saved label. To keep a record, use <b>Cancel order</b> instead.</div>
+</form></div>
+<datalist id="courList"></datalist>
 <div id="srch" hidden><div class="sbox">
   <div class="shead"><b style="font-size:18px">Search order</b><button type="button" class="btn x" id="sClose" aria-label="Close">✕</button></div>
   <div class="scanbox"><div class="scan"><input id="sQ" class="awb" placeholder="AWB, Order ID or customer name" autocomplete="off" enterkeyhint="search"><button type="button" class="btn slate scanBtn">Scan</button></div>
@@ -186,6 +199,9 @@ button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit}
 
 .sbtn{margin-inline-start:auto;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid #33434d;background:#1f2b32;color:#fff;font-weight:600;cursor:pointer}
 .bar .me{margin-inline-start:0}
+#oedit{position:fixed;inset:0;z-index:56;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:12px}#oedit[hidden]{display:none!important}
+#oedit .sbox{background:var(--bg);width:min(720px,100%);max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px;padding:14px;display:grid;gap:12px;align-content:start}
+#oedit .shead{display:flex;justify-content:space-between;align-items:center}#oedit .shead .x{min-height:40px;width:40px;padding:0}
 #srch{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:12px}#srch[hidden]{display:none!important}
 #srch .sbox{background:var(--bg);width:min(720px,100%);max-height:calc(100dvh - 24px);overflow:auto;border-radius:16px;padding:14px;display:grid;gap:10px;align-content:start}
 #srch .shead{display:flex;justify-content:space-between;align-items:center}#srch .x{min-height:40px;width:40px;padding:0}
@@ -488,7 +504,7 @@ function renderOwner(){const O=S.orders;
   S.ownL=L;$('#oList').innerHTML=L.slice(0,200).map(o=>`<div class="item"><div><div class="t">${lselBox(o)}</div>${o.customer?`<div class="m">${esc(o.customer)}${o.pin?' · '+esc(o.pin):''}</div>`:''}<div>${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div>
     <div class="m">${[o.packedBy&&'Packed by '+esc(o.packedBy),dims(o),o.awb&&'AWB '+esc(o.awb)].filter(Boolean).join(' · ')}</div></div>
     <div class="r"><span class="pill s-${esc(o.status)}">${esc(LBL[o.status])}</span>${o.pending?'<span class="pill s-wait">Waiting</span>':''}<span class="m">${fmt(o.updatedAt||o.createdAt)}</span></div>
-    <div class="acts">${cancelBtn(o)}${o.status!=='new'&&o.status!=='cancelled'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
+    <div class="acts">${editBtn(o)}${cancelBtn(o)}${o.status!=='new'&&o.status!=='cancelled'&&!o.pending?`<button class="btn sm" data-reset="${esc(o.orderId)}">Reset to New</button>`:''}<button class="btn sm" data-del="${esc(o.orderId)}">Delete</button></div></div>`).join('')||empty(O.length?'No orders match.':'No orders yet — upload the Amazon report in Setup.');
   const c={};O.filter(o=>o.packedBy&&isToday(o.readyAt)).forEach(o=>c[o.packedBy]=(c[o.packedBy]||0)+1);
   const e=Object.entries(c).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...e.map(x=>x[1]));
   $('#wBars').innerHTML=e.length?e.map(([n,v])=>`<div class="b"><span>${esc(n)}</span><div class="tr"><i style="width:${v/mx*100}%"></i></div><b>${v}</b></div>`).join(''):'<div class="mute">Nothing packed yet today.</div>';
@@ -525,7 +541,7 @@ function renderPack(){const G=packGroups();
   $('#packCards').innerHTML=G.map(([k,os])=>{const o=os[0],many=os.length>1,nItems=os.reduce((a,x)=>a+(x.items||[]).reduce((b,i)=>b+(+i.qty||1),0),0);
     return `<div class="oc${many?' grp':''}${keep[k]?' open':''}" data-id="${esc(k)}">
     ${o.customer||many?`<div class="cust">${o.customer?`<b>${esc(o.customer)}</b>`:''}${o.pin?`<span class="mute">${esc(o.pin)}</span>`:''}${many?`<span class="pill s-ready">${os.length} orders · pack together</span>`:''}</div>`:''}
-    ${os.map(x=>`<div class="ordh">${lselBox(x)}${x.awb?` · <span class="awbt">AWB ${esc(x.awb)}${x.courier?' · '+esc(x.courier):''}</span>`:''}${x.awb&&!x.hasLabel?' · <span class="nolbl">no label file</span>':''}${isAdmin?` · <button type="button" class="lnk2" style="padding:0" data-cancel="${esc(x.orderId)}">Cancel order</button>`:''}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
+    ${os.map(x=>`<div class="ordh">${lselBox(x)}${x.awb?` · <span class="awbt">AWB ${esc(x.awb)}${x.courier?' · '+esc(x.courier):''}</span>`:''}${x.awb&&!x.hasLabel?' · <span class="nolbl">no label file</span>':''}${isAdmin?` · <button type="button" class="lnk2" style="padding:0" data-oedit="${esc(x.orderId)}">Edit</button> · <button type="button" class="lnk2" style="padding:0" data-cancel="${esc(x.orderId)}">Cancel order</button>`:''}</div>${(x.items||[]).map(i=>itemBlock(i)).join('')}`).join('')}
     <div class="meta" style="margin-top:6px">${esc([o.shipLevel,o.city,o.state].filter(Boolean).join(' · '))}${nItems>1?` · <b>${nItems} pieces total</b>`:''}</div>
     <button class="btn full pkb" data-open type="button" style="margin-top:10px">Pack</button>
     <div class="pk"><div class="dl"><span>Weight kg</span><span>L cm</span><span>W cm</span><span>H cm</span></div>
@@ -696,7 +712,7 @@ function renderCancel(){const C=S.orders.filter(o=>o.status==='cancelled').sort(
   $('#pvC').textContent=rec;$('#pvC').hidden=!rec;const n=packGroups().length;$('#pvN').textContent=n;$('#pvN').hidden=!n;
   $('#cList').innerHTML=C.slice(0,100).map(o=>`<div class="item cx"><div><div class="t">Order ${esc(o.orderId)} <span class="pill s-cancelled">Cancelled</span></div>
     <div class="m">${o.awb?'AWB '+esc(o.awb)+(o.courier?' · '+esc(o.courier):'')+' · ':''}cancelled ${fmt(o.cancelAt||o.updatedAt)}${o.packedBy?' · was packed by '+esc(o.packedBy):''}</div>
-    ${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div><div class="r">${cancelBtn(o)}</div></div>`).join('')||empty('No cancelled orders.')}
+    ${(o.items||[]).map(i=>itemBlock(i,1)).join('')}</div><div class="r">${editBtn(o)}${cancelBtn(o)}</div></div>`).join('')||empty('No cancelled orders.')}
 
 /* ---------- search (AWB / Order ID / customer) ---------- */
 function openSearch(){$('#srch').hidden=false;$('#sQ').value='';renderSearch();setTimeout(()=>$('#sQ').focus(),50)}
@@ -717,7 +733,7 @@ function renderSearch(){if($('#srch').hidden)return;const raw=$('#sQ').value.tri
         ${hd?`<span>Handed to <b>${esc(hd.pickupBoy)}</b> by ${esc(hd.worker)} ${fmt(hd.time||hd.at)}${hd.pending?' (waiting approval)':''}</span>`:''}
         ${rt?`<span>${rt.type==='rto'?'RTO':'Return'} received ${fmt(rt.time||rt.at)} · ${esc(rt.condition)}</span>`:''}
         ${o.status==='cancelled'?`<span style="color:var(--red)"><b style="color:var(--red)">Cancelled</b> ${fmt(o.cancelAt)} — do not pack or hand over</span>`:''}</div>
-      ${isAdmin?`<div class="acts" style="margin-top:8px">${cancelBtn(o)}</div>`:''}</div></div>`}).join('')
+      ${isAdmin?`<div class="acts" style="margin-top:8px">${editBtn(o)}${cancelBtn(o)}</div>`:''}</div></div>`}).join('')
     +extra.map(x=>`<div class="item"><div><div class="t">AWB ${esc(x.awb)} <span class="pill s-handed">Handed over</span></div><div class="m">To ${esc(x.pickupBoy)} by ${esc(x.worker)} · ${fmt(x.time||x.at)}${x.pending?' (waiting approval)':''}${x.orderId?' · Order '+esc(x.orderId):''}</div></div></div>`).join('')
     ||empty('No order found for “'+esc(raw)+'”.')}
 
@@ -995,6 +1011,46 @@ async function doLbl(list,btn){const f=lFmt();list=list.filter(o=>lOk(o,f)).sort
   catch(err){toast(errTxt(err))}btn.textContent=t;btn.disabled=false;renderLbl()}
 $('#lblDlSel').addEventListener('click',e=>doLbl(lScope().filter(o=>S.lsel.has(o.orderId)),e.currentTarget));
 $('#lblDlAll').addEventListener('click',e=>doLbl(lScope(),e.currentTarget));
+
+/* ---------- edit order (owner) ---------- */
+let oeOld='';
+const editBtn=o=>isAdmin?`<button type="button" class="btn sm" data-oedit="${esc(o.orderId)}">Edit</button>`:'';
+function oeRow(it){it=it||{};const d=document.createElement('div');d.className='mrow';
+  d.innerHTML=`<div class="mh"><span></span><button type="button" class="btn x" data-oerm aria-label="Remove product">✕</button></div>
+    <div class="mg"><input data-e="sku" list="skuList" placeholder="SKU"><input data-e="qty" type="number" min="1" aria-label="Qty"></div><input data-e="product" placeholder="Product name">`;
+  d.querySelector('[data-e=sku]').value=it.sku||'';d.querySelector('[data-e=qty]').value=it.qty||1;d.querySelector('[data-e=product]').value=it.product||'';$('#oeItems').appendChild(d);oeNum();return d}
+function oeNum(){const R=$$('#oeItems .mrow');R.forEach((r,i)=>{r.querySelector('.mh span').textContent='Product '+(i+1);r.querySelector('[data-oerm]').hidden=R.length<2})}
+function openEdit(id){const o=S.orders.find(x=>x.orderId===id);if(!o)return;oeOld=id;
+  $('#oeId').value=o.orderId;$('#oeCust').value=o.customer||'';$('#oePin').value=o.pin||'';$('#oeCity').value=o.city||'';$('#oeState').value=o.state||'';
+  $('#oeShip').value=o.shipLevel||'';$('#oeCour').value=o.courier||'';$('#oeAwb').value=o.awb||'';
+  $('#oeItems').innerHTML='';((o.items&&o.items.length)?o.items:[{}]).forEach(oeRow);
+  const cs=[...new Set(['Delhivery','Amazon Shipping','India Post','Ekart','Xpressbees','DTDC','Blue Dart','Shadowfax','Ecom Express',...S.orders.map(x=>x.courier).filter(Boolean)])];
+  $('#courList').innerHTML=cs.map(c=>`<option value="${esc(c)}">`).join('');
+  $('#oeNote').textContent=`Status: ${LBL[o.status]||o.status}${o.pending?' (waiting approval)':''}${o.hasLabel?' · label saved':''}`;
+  $('#oedit').hidden=false;setTimeout(()=>$('#oeCust').focus(),50)}
+const closeEdit=()=>{$('#oedit').hidden=true;const d=$('#oeDel');d.dataset.armed='';d.textContent='Delete this order';d.disabled=false};
+$('#oeDel').addEventListener('click',async()=>{if(!needOwner())return;const d=$('#oeDel');
+  if(d.dataset.armed!=='1'){d.dataset.armed='1';d.textContent='Tap again to delete '+oeOld;setTimeout(()=>{if(d.dataset.armed==='1'){d.dataset.armed='';d.textContent='Delete this order'}},3000);return}
+  d.dataset.armed='';d.disabled=true;d.textContent='Deleting…';
+  try{const id=oeOld;await api('deleteOrder',pin,id);S.lsel.delete(id);lblCache.delete(id);closeEdit();toast('Order '+id+' deleted');refresh(true)}
+  catch(err){toast(errTxt(err));d.disabled=false;d.textContent='Delete this order'}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-oedit]');if(b&&needOwner()){e.preventDefault();if(!$('#srch').hidden)closeSearch();openEdit(b.dataset.oedit)}});
+$('#oeClose').addEventListener('click',closeEdit);$('#oedit').addEventListener('click',e=>{if(e.target.id==='oedit')closeEdit()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#oedit').hidden)closeEdit()});
+$('#oeAdd').addEventListener('click',()=>oeRow().querySelector('input').focus());
+$('#oeItems').addEventListener('click',e=>{if(e.target.closest('[data-oerm]')){e.target.closest('.mrow').remove();oeNum()}});
+$('#oeItems').addEventListener('change',e=>{if(e.target.matches('[data-e=sku]')){const r=e.target.closest('.mrow'),k=findKey(e.target.value.trim()),pn=r.querySelector('[data-e=product]');if(k&&!pn.value.trim())pn.value=S.pnames.get(k)||''}});
+$('#oeForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner())return;
+  const items=$$('#oeItems .mrow').map(r=>({sku:r.querySelector('[data-e=sku]').value.trim(),product:r.querySelector('[data-e=product]').value.trim(),qty:parseInt(r.querySelector('[data-e=qty]').value)||1})).filter(i=>i.sku||i.product);
+  if(!items.length){toast('Add at least one product');return}
+  const o=S.orders.find(x=>x.orderId===oeOld)||{},nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),cu=$('#oeCust').value.trim(),pn=$('#oePin').value.trim(),addr=String(o.ckey||'').split('|')[2]||'';
+  const f={orderId:$('#oeId').value.trim(),customer:cu,pin:pn,city:$('#oeCity').value.trim(),state:$('#oeState').value.trim(),shipLevel:$('#oeShip').value.trim(),
+    courier:$('#oeCour').value.trim(),awb:$('#oeAwb').value.replace(/\s+/g,''),ckey:(cu||pn||addr)?[nz(cu),nz(pn),addr].join('|'):'',items};
+  const b=$('#oeSave');b.disabled=true;b.textContent='Saving…';
+  try{const r=await api('editOrder',pin,oeOld,f);
+    if(r.orderId!==oeOld){if(S.lsel.delete(oeOld))S.lsel.add(r.orderId);const c=lblCache.get(oeOld);if(c){lblCache.delete(oeOld);lblCache.set(r.orderId,c)}}
+    closeEdit();toast('Order '+r.orderId+' updated ✓');refresh(true)}catch(err){toast(errTxt(err))}
+  b.disabled=false;b.textContent='Save changes'});
 
 /* ---------- upload ---------- */
 function parse(text){text=text.replace(/^﻿/,'').trim();if(!text)return[];const d=text.split(/\r?\n/)[0].includes('\t')?'\t':',';
