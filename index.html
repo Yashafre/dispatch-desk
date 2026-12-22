@@ -64,7 +64,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
 </style>
 <header class="top">
   <div class="bar">
-    <div class="brand">Dispatch Desk <span class="tag">V1.10</span></div>
+    <div class="brand">Dispatch Desk <span class="tag">V1.11</span></div>
     <span class="live"><span class="dot" id="dot"></span><span id="liveTxt">Connecting…</span></span>
     <button type="button" class="sbtn" id="sOpen" aria-label="Search orders"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search</button>
     <label class="me"><span>I am</span><select id="meSel"></select></label>
@@ -384,21 +384,13 @@ details.add summary{cursor:pointer;font-weight:700;list-style:none;display:flex;
     </form>
     <div style="display:grid;gap:16px;align-content:start">
       <form class="card" id="lForm" autocomplete="off">
-        <h3>Upload Amazon label PDF</h3>
-        <div class="mute" style="margin-top:-6px">The PDF with shipping labels + invoices (e.g. 160381704238020800.pdf). Orders, AWB, SKU and labels are added in one go — workers see them in “Pack”.</div>
-        <input type="file" id="lFile" accept="application/pdf,.pdf">
-        <div class="two"><div><label class="f" for="lCourier">Courier name <span>(printed on 50×30 label)</span></label><input id="lCourier" value="Delhivery"></div><div></div></div>
+        <h3>Upload shipping labels</h3>
+        <div class="mute" style="margin-top:-6px"><b>Amazon, Meesho, India Post or Flipkart</b> label PDF — the tool finds out which one it is (you can pick several files at once). Orders, AWB / tracking ID, courier, SKU and labels are added in one go. Orders already in the tool only get the AWB if they have none — packed ones then move to Handover.</div>
+        <input type="file" id="lFile" accept="application/pdf,.pdf" multiple>
+        <div class="two"><div><label class="f" for="lCourier">Courier for Amazon labels <span>(the Amazon PDF doesn’t say it)</span></label><input id="lCourier" value="Delhivery"></div><div></div></div>
         <div id="lStat" class="mute"></div>
         <div id="lPrev" class="scroll"></div>
         <button class="btn red" type="submit" id="lBtn" disabled>Add orders with labels</button>
-      </form>
-      <form class="card" id="ipForm" autocomplete="off">
-        <h3>Upload India Post label PDF</h3>
-        <div class="mute" style="margin-top:-6px">Tracking IDs (e.g. AM773389872IN) are matched to orders by Order ID. Courier is set to India Post. Packed orders — even those waiting for approval — move to Handover → India Post. Orders not in the tool are added to “To pack”. Orders that already have an AWB are skipped.</div>
-        <input type="file" id="ipFile" accept="application/pdf,.pdf">
-        <div id="ipStat" class="mute"></div>
-        <div id="ipPrev" class="scroll"></div>
-        <button class="btn red" type="submit" id="ipBtn" disabled>Apply tracking IDs</button>
       </form>
       <form class="card" id="uForm">
         <h3>Upload Amazon order report</h3>
@@ -948,82 +940,106 @@ async function cropLabels(bytes,recs){await lib('pdflib');const src=await PDFLib
   for(const r of recs){if(r.labelPage<0||!r.box||!r.orderId)continue;const d=await PDFLib.PDFDocument.create(),emb=await d.embedPage(src.getPage(r.labelPage),r.box);
     d.addPage([emb.width,emb.height]).drawPage(emb,{x:0,y:0});out[r.orderId]=await d.save()}return out}
 
-/* owner: upload label PDF */
-let lData=null;
+/* owner: ONE upload for every platform's label PDF (Amazon, Meesho, India Post, Flipkart) */
+const COURIERS=['Delhivery','Xpressbees','Shadowfax','Ekart','Valmo','Ecom Express','DTDC','Blue Dart','BlueDart','India Post','Amazon Shipping','Smartr','Gati','Shiprocket'];
+const findCourier=t=>{for(const c of COURIERS)if(new RegExp('\\b'+c.replace(/ /g,'\\s*')+'\\b','i').test(t))return c==='BlueDart'?'Blue Dart':c;return ''};
+let uData=null;
 try{$('#lCourier').value=localStorage.getItem('es_courier')||'Delhivery'}catch(_){}
-$('#lCourier').addEventListener('input',e=>{try{localStorage.setItem('es_courier',e.target.value)}catch(_){}});
-function renderLPrev(){if(!lData){$('#lPrev').innerHTML='';$('#lBtn').disabled=true;return}const R=lData.recs;
-  $('#lPrev').innerHTML=`<table><thead><tr><th>#</th><th>Order ID</th><th>AWB</th><th>SKU (Qty)</th><th>Customer</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td>
-    <td>${r.orderId?esc(r.orderId):'<span class="nolbl">no invoice page</span>'}</td><td><input data-lawb="${i}" value="${esc(r.awb)}" placeholder="type AWB" inputmode="numeric"></td>
-    <td>${r.items.map(it=>`( ${esc(it.sku)} ) (Qty: ${esc(it.qty)})`).join('<br>')||'—'}</td><td>${esc(r.customer||'')}${r.pin?' · '+esc(r.pin):''}</td></tr>`).join('')}</tbody></table>`;
-  const ok=R.filter(r=>r.orderId).length;$('#lBtn').disabled=!ok;$('#lBtn').textContent=`Add ${ok} order${ok!==1?'s':''} with labels`}
-$('#lPrev').addEventListener('input',e=>{const i=e.target.dataset.lawb;if(i!==undefined&&lData)lData.recs[+i].awb=e.target.value.replace(/\s+/g,'')});
-$('#lFile').addEventListener('change',async e=>{const f=e.target.files[0];lData=null;renderLPrev();if(!f)return;
-  try{const r=await readLabelPdf(f,t=>$('#lStat').textContent=t);lData=r;const R=r.recs,noAwb=R.filter(x=>!x.awb).length,noInv=R.filter(x=>!x.orderId).length;
-    $('#lStat').innerHTML=`${R.length} labels found.`+(noAwb?` <b class="nolbl">${noAwb} AWB not read — type it below.</b>`:'')+(noInv?` <b class="nolbl">${noInv} without invoice page (skipped).</b>`:'');renderLPrev()}
-  catch(err){$('#lStat').textContent='Could not read this PDF: '+errTxt(err)}});
-$('#lForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!lData)return;const b=$('#lBtn');b.disabled=true;
-  const courier=$('#lCourier').value.trim(),nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),R=lData.recs.filter(r=>r.orderId);
-  try{b.textContent='Adding orders…';
-    const res=await api('addOrders',pin,R.map(r=>({orderId:r.orderId,awb:r.awb,courier,customer:r.customer,pin:r.pin,city:r.city,state:r.state,ckey:r.customer||r.pin?[nz(r.customer),nz(r.pin),''].join('|'):'',
-      items:r.items.map(i=>({sku:i.sku,product:i.desc,qty:i.qty}))})));
-    b.textContent='Cropping labels…';const crops=await cropLabels(lData.bytes,R);const ids=Object.keys(crops);let n=0;
-    for(const id of ids){b.textContent=`Saving labels ${n+1}/${ids.length}…`;try{await api('uploadLabel',pin,{orderId:id,data:u8b64(crops[id])});lblCache.set(id,crops[id]);n++}catch(_){}}
-    toast(`${res.added} new orders · ${res.updated||0} updated with AWB · ${n} labels saved`);lData=null;$('#lFile').value='';$('#lStat').textContent=`Done: ${res.added} orders added, ${n} labels saved. Workers can see them in Pack.`;renderLPrev();refresh(true)}
-  catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders with labels'});
-
-/* owner: India Post label PDF → tracking ID per order */
-const IP='India Post';let ipData=null;
-async function readIndiaPost(file,prog){await pdfjsReady();const bytes=new Uint8Array(await file.arrayBuffer());
-  const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise,recs=[];
-  for(let p=1;p<=pdf.numPages;p++){prog(`Reading page ${p} of ${pdf.numPages}…`);const page=await pdf.getPage(p),tc=await page.getTextContent();
-    const raw=tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join(''),flat=raw.replace(/\s+/g,' ');
-    const tr=flat.match(/\b([A-Z]{2}\d{9}IN)\b/),rc=raw.match(/RECEIVER\s*:\s*([^\n]+)/i),pn=(flat.split(/RECEIVER\s*:/i)[1]||'').match(/INDIA\s*-\s*(\d{6})/);
-    const its=tc.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]})),hd=k=>its.find(i=>i.s.toUpperCase()===k);
-    const hO=hd('ORDER ID'),hP=hd('PRODUCT NAME'),hS=hd('SKU'),hQ=hd('QTY'),orders=new Map();
-    if(hO&&hP&&hS&&hQ){const below=its.filter(i=>i.y<hO.y-1),stopY=below.filter(i=>/Jalgaon|ChargedWeight|grievance|H\.O\s*\(/i.test(i.s)).reduce((m,i)=>Math.max(m,i.y),-1e9);
-      const body=below.filter(i=>i.y>stopY+1&&i.y>hO.y-120).sort((a,b)=>b.y-a.y||a.x-b.x);
-      const col=i=>i.x>=hQ.x-3?'q':i.x>=hS.x-3?'s':i.x>=hP.x-3?'p':'o';
-      const OID=/^(\d{3}-\d{7}-\d{7}|[A-Za-z0-9][A-Za-z0-9-]{5,29})$/;
-      const rows=body.filter(i=>col(i)==='o'&&OID.test(i.s.split(/\s+/)[0])).map(i=>({id:i.s.split(/\s+/)[0],y:i.y,p:[],s:[],q:[]}));
-      for(const i of body){const c=col(i);if(c==='o')continue;let r=null;for(const R of rows)if(R.y>=i.y-.5)r=R;(r||rows[0])&&(r||rows[0])[c].push(i.s)}
-      for(const r of rows){let sku=r.s.join(' ').replace(/\s+/g,' ').trim(),product=r.p.join(' ').replace(/\s+/g,' ').replace(/\.{3}$/,'').trim();const k=findKey(sku);
-        if(k){sku=k;product=(S.pnames&&S.pnames.get(k))||product}
-        if(!orders.has(r.id))orders.set(r.id,[]);orders.get(r.id).push({sku,product,qty:parseInt(r.q.join(''),10)||1})}}
-    else{const m=flat.match(/\b(\d{3}-\d{7}-\d{7})\b/);if(m)orders.set(m[1],[])}
-    if(!orders.size)recs.push({page:p-1,track:tr?tr[1]:'',orderId:'',customer:'',pin:'',items:[]});
-    const cod=flat.match(/COD\s*-\s*COLLECT\s*Rs\.?\s*([\d,.]+)/i);
-    for(const [id,items] of orders)recs.push({page:p-1,cod:cod?cod[1]:'',track:tr?tr[1]:'',orderId:id,customer:rc?rc[1].replace(/\s+/g,' ').trim():'',pin:pn?pn[1]:'',items})}
-  return {bytes,recs}}
-function ipPlan(r){if(!r.orderId)return ['skip','No order ID on this page'];if(!r.track)return ['skip','No tracking ID found'];
-  if(ipData&&ipData.recs.filter(x=>x.orderId===r.orderId).length>1&&ipData.recs.find(x=>x.orderId===r.orderId)!==r)return ['skip','Repeated in this file'];
-  const o=S.orders.find(x=>x.orderId===r.orderId);if(!o)return ['new','New order → To pack'];
+$('#lCourier').addEventListener('input',e=>{try{localStorage.setItem('es_courier',e.target.value)}catch(_){};renderUPrev()});
+const posItems=tc=>tc.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]}));
+const catName=(sku,product)=>{const k=findKey(sku);return k?{sku:k,product:(S.pnames&&S.pnames.get(k))||product}:{sku,product}};
+/* rows of a table: start cells (order-id column) define rows; other cells join the nearest row above */
+function tableRows(body,col,isStart){const rows=body.filter(i=>col(i)==='o'&&isStart(i)).sort((a,b)=>b.y-a.y).map(i=>({id:i.s.split(/\s+/)[0],y:i.y,c:{}}));
+  for(const i of body.sort((a,b)=>b.y-a.y||a.x-b.x)){const c=col(i);if(c==='o')continue;let r=null;for(const R of rows)if(R.y>=i.y-.5)r=R;r=r||rows[0];if(r)(r.c[c]=r.c[c]||[]).push(i.s)}
+  return rows}
+const J=a=>(a||[]).join(' ').replace(/\s+/g,' ').trim();
+function indiaPostPage(its,raw,flat,pi){const tr=flat.match(/\b([A-Z]{2}\d{9}IN)\b/),rc=raw.match(/RECEIVER\s*:\s*([^\n]+)/i),pn=(flat.split(/RECEIVER\s*:/i)[1]||'').match(/INDIA\s*-\s*(\d{6})/),cod=flat.match(/COD\s*-\s*COLLECT\s*Rs\.?\s*([\d,.]+)/i);
+  const hd=k=>its.find(i=>i.s.toUpperCase()===k),hO=hd('ORDER ID'),hP=hd('PRODUCT NAME'),hS=hd('SKU'),hQ=hd('QTY'),out=new Map();
+  if(hO&&hP&&hS&&hQ){const below=its.filter(i=>i.y<hO.y-1),stopY=below.filter(i=>/Jalgaon|ChargedWeight|grievance|H\.O\s*\(/i.test(i.s)).reduce((m,i)=>Math.max(m,i.y),-1e9);
+    const body=below.filter(i=>i.y>stopY+1&&i.y>hO.y-120),col=i=>i.x>=hQ.x-3?'q':i.x>=hS.x-3?'s':i.x>=hP.x-3?'p':'o';
+    for(const r of tableRows(body,col,i=>/^(\d{3}-\d{7}-\d{7}|[A-Za-z0-9][A-Za-z0-9-]{5,29})$/.test(i.s.split(/\s+/)[0]))){const it=catName(J(r.c.s),J(r.c.p).replace(/\.{3}$/,''));
+      if(!out.has(r.id))out.set(r.id,[]);out.get(r.id).push({...it,qty:parseInt(J(r.c.q),10)||1})}}
+  else{const m=flat.match(/\b(\d{3}-\d{7}-\d{7})\b/);if(m)out.set(m[1],[])}
+  const base={platform:'India Post',page:pi,box:null,awb:tr?tr[1]:'',courier:'India Post',customer:rc?rc[1].replace(/\s+/g,' ').trim():'',pin:pn?pn[1]:'',cod:cod?cod[1]:'',shipLevel:'India Post'};
+  return out.size?[...out].map(([id,items])=>({...base,orderId:id,items})):[{...base,orderId:'',items:[]}]}
+function meeshoPage(its,raw,flat,pi,W,H){const eq=(i,k)=>i.s.replace(/\s+/g,' ').toLowerCase()===k;
+  const hS=its.find(i=>eq(i,'sku')),near=k=>its.find(i=>eq(i,k)&&hS&&Math.abs(i.y-hS.y)<3),hZ=near('size'),hQ=near('qty'),hC=near('color'),hO=its.find(i=>/^order no\.?$/i.test(i.s)&&hS&&Math.abs(i.y-hS.y)<3);
+  const tax=its.find(i=>/^tax invoice$/i.test(i.s)),pd=its.find(i=>/^product details$/i.test(i.s)),items=new Map();
+  if(hS&&hQ&&hO){const body=its.filter(i=>i.y<hS.y-1&&i.y>(tax?tax.y+2:hS.y-150));
+    const col=i=>i.x>=hO.x-3?'o':hC&&i.x>=hC.x-3?'c':i.x>=hQ.x-3?'q':hZ&&i.x>=hZ.x-3?'z':'s';
+    const rows=tableRows(body,col,i=>/^[A-Za-z0-9][A-Za-z0-9_-]{5,40}$/.test(i.s.split(/\s+/)[0]));
+    const hD=its.find(i=>eq(i,'description')),hH=hD&&its.find(i=>eq(i,'hsn')&&Math.abs(i.y-hD.y)<3),descs=[];
+    if(hD&&hH){const hsn=its.filter(i=>Math.abs(i.x-hH.x)<4&&i.y<hD.y-1&&/^\d{4,8}$/.test(i.s)).sort((a,b)=>b.y-a.y);
+      for(const h of hsn){const d=J(its.filter(i=>i.x<hH.x-3&&i.y<hD.y-1&&Math.abs(i.y-h.y)<=10).sort((a,b)=>b.y-a.y).map(i=>i.s));if(d&&!/^other charges/i.test(d))descs.push(d.replace(/\s*-\s*Free Size$/i,''))}}
+    rows.forEach((r,k)=>{const it=catName(J(r.c.s),descs[k]||'');if(!items.has(r.id))items.set(r.id,[]);items.get(r.id).push({...it,qty:parseInt(J(r.c.q),10)||1})})}
+  const topY=pd?pd.y:(tax?tax.y:0),lab=its.filter(i=>i.y>topY+5),labTxt=lab.map(i=>i.s).join('\n');
+  const awbIt=lab.find(i=>/^\d{10,20}$/.test(i.s)&&!/,/.test(i.s));
+  const ca=its.find(i=>/^customer address$/i.test(i.s)),und=its.find(i=>/^if undelivered/i.test(i.s)),cname=ca&&its.filter(i=>Math.abs(i.x-ca.x)<6&&i.y<ca.y-2).sort((a,b)=>b.y-a.y)[0];
+  const blk=ca?its.filter(i=>Math.abs(i.x-ca.x)<6&&i.y<ca.y-2&&(!und||i.y>und.y+2)).sort((a,b)=>b.y-a.y).map(i=>i.s):[];
+  const pl=blk.slice().reverse().find(x=>/\b\d{6}\b/.test(x)),pin=pl?pl.match(/\b(\d{6})\b(?!.*\b\d{6}\b)/)[1]:'',parts=pl?pl.split(',').map(x=>x.trim()).filter(Boolean):[];
+  const cod=labTxt.match(/COD[^\n]*?(?:Rs\.?|₹)\s*([\d,.]+)/i);
+  const box=tax?{left:0,right:W,top:H,bottom:Math.min(H,tax.y+12)}:null;
+  const base={platform:'Meesho',page:pi,box,awb:awbIt?awbIt.s:'',courier:findCourier(labTxt)||'Meesho',customer:cname?cname.s:'',pin,state:parts.length>2?parts[parts.length-2]:'',city:'',cod:cod?cod[1]:'',shipLevel:/prepaid/i.test(labTxt)?'Prepaid':(cod?'COD':'')};
+  return items.size?[...items].map(([id,it])=>({...base,orderId:id,items:it})):[{...base,orderId:'',items:[]}]}
+async function flipkartPage(page,its,raw,flat,pi){const o=flat.match(/\b(OD\d{12,})\b/);const L=await analyseLabel(page,raw);
+  const a=flat.match(/\b(FMP[A-Z]\d{9,13})\b/)||flat.match(/AWB\s*(?:No\.?)?\s*[:#-]?\s*([A-Z0-9]{8,20})\b/i);
+  const items=[];for(const m of raw.matchAll(/^\s*\d+\s+(.+?)\s*\|\s*(.+?)\s+(\d{1,3})\s*$/gm)){const it=catName(m[1].trim(),m[2].trim());items.push({...it,qty:+m[3]||1})}
+  return [{platform:'Flipkart',page:pi,box:L.box,awb:a?a[1]:L.awb,courier:findCourier(flat)||'Ekart',orderId:o?o[1]:'',customer:'',pin:'',cod:'',items,shipLevel:''}]}
+async function readAnyLabels(files,prog){await pdfjsReady();const docs=[],recs=[];
+  for(const [fi,file] of files.entries()){const bytes=new Uint8Array(await file.arrayBuffer()),pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;docs.push(bytes);let last=null;
+    for(let p=1;p<=pdf.numPages;p++){prog(`${files.length>1?file.name+': ':''}reading page ${p} of ${pdf.numPages}…`);
+      const page=await pdf.getPage(p),tc=await page.getTextContent(),vp=page.getViewport({scale:1});
+      const raw=tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join(''),flat=raw.replace(/\s+/g,' '),its=posItems(tc),add=a=>a.forEach(r=>{r.doc=fi;recs.push(r)});
+      if(/\b[A-Z]{2}\d{9}IN\b/.test(flat)&&/RECEIVER\s*:/i.test(flat)){add(indiaPostPage(its,raw,flat,p-1));last=null;continue}
+      if(/Product Details/i.test(flat)&&/Order No/i.test(flat)){add(meeshoPage(its,raw,flat,p-1,vp.width,vp.height));last=null;continue}
+      if(/\bOD\d{12,}\b/.test(flat)&&!/Order Number:/i.test(flat)){add(await flipkartPage(page,its,raw,flat,p-1));last=null;continue}
+      if(/Order Number:/i.test(raw)){const inv=parseInvoice(raw);if(!inv)continue;const items=inv.items.map(i=>({...catName(i.sku,i.desc),qty:i.qty}));
+        let r=last&&!last.inv&&(!last.orderId||last.orderId===inv.orderId)?last:recs.find(x=>x.platform==='Amazon'&&x.orderId===inv.orderId);
+        if(r&&r.inv&&r.orderId===inv.orderId){r.items.push(...items);continue}
+        if(!r){r={platform:'Amazon',doc:fi,page:-1,box:null,awb:'',courier:'',cod:''};recs.push(r)}
+        Object.assign(r,{orderId:inv.orderId,items,customer:inv.customer,pin:inv.pin,city:inv.city,state:inv.state,inv:true});last=null;continue}
+      if(/Tax Invoice/i.test(raw))continue;
+      const L=await analyseLabel(page,raw);last={platform:'Amazon',doc:fi,page:p-1,box:L.box,awb:L.awb,courier:'',orderId:L.orderId,items:[],inv:false,cod:''};recs.push(last)}}
+  return {docs,recs}}
+const courierOf=r=>r.platform==='Amazon'?($('#lCourier').value.trim()||'Delhivery'):r.courier;
+function uPlan(r){if(!r.orderId)return ['skip',r.platform==='Amazon'?'No invoice page / Order ID':'No Order ID found'];
+  if(uData&&uData.recs.find(x=>x.orderId===r.orderId)!==r)return ['skip','Repeated in these files'];
+  const o=S.orders.find(x=>x.orderId===r.orderId);
+  if(!o)return ['new','New order → To pack'+(r.awb?'':' (no AWB yet)')];
   if(o.status==='cancelled')return ['skip','Cancelled order'];if(['handed','return','rto'].includes(o.status))return ['skip','Already '+LBL[o.status]];
-  if(o.awb&&o.awb===r.track)return ['done','Already done ✓ — tracking assigned'];
+  if(!r.awb)return ['skip','No AWB on this label'];
+  if(o.awb&&o.awb===r.awb)return ['done','Already done ✓'];
   if(o.awb)return ['skip','Already has AWB '+o.awb];
-  return ['upd',o.status==='new'?'Tracking added — still to pack':'Tracking added → Handover ('+IP+')'+(o.pending?' · waiting approval':'')]}
-function renderIP(){if(!ipData){$('#ipPrev').innerHTML='';$('#ipBtn').disabled=true;return}const R=ipData.recs,plans=R.map(ipPlan);
-  $('#ipPrev').innerHTML=`<table><thead><tr><th>#</th><th>Tracking ID</th><th>Order ID</th><th>SKU (Qty)</th><th>What happens</th></tr></thead><tbody>${R.map((r,i)=>{const [k,t]=plans[i];
-    return `<tr><td>${i+1}</td><td><b>${esc(r.track||'—')}</b></td><td>${esc(r.orderId||'—')}${r.customer?`<div class="mute" style="font-size:12px">${esc(r.customer)}${r.pin?' · '+esc(r.pin):''}</div>`:''}${r.cod?`<div class="ips" style="font-size:12px">COD ₹${esc(r.cod)}</div>`:''}</td>
+  return ['upd',o.status==='new'?'AWB added — still to pack':'AWB added → Handover ('+courierOf(r)+')'+(o.pending?' · waiting approval':'')]}
+function renderUPrev(){if(!uData){$('#lPrev').innerHTML='';$('#lBtn').disabled=true;return}const R=uData.recs,P=R.map(uPlan);
+  $('#lPrev').innerHTML=`<table><thead><tr><th>#</th><th>Platform</th><th>Order ID</th><th>AWB / Tracking</th><th>SKU (Qty)</th><th>What happens</th></tr></thead><tbody>${R.map((r,i)=>{const [k,t]=P[i];
+    return `<tr><td>${i+1}</td><td><b>${esc(r.platform)}</b><div class="mute" style="font-size:12px">${esc(courierOf(r))}</div></td>
+      <td>${esc(r.orderId||'—')}${r.customer?`<div class="mute" style="font-size:12px">${esc(r.customer)}${r.pin?' · '+esc(r.pin):''}</div>`:''}${r.cod?`<div class="ips" style="font-size:12px">COD ₹${esc(r.cod)}</div>`:''}</td>
+      <td><input data-uawb="${i}" value="${esc(r.awb)}" placeholder="type AWB" style="min-width:140px"></td>
       <td>${r.items.map(it=>`( ${esc(it.sku)} ) (Qty: ${esc(it.qty)})`).join('<br>')||'—'}</td><td class="${k==='new'||k==='done'?'ipn':k==='upd'?'ipu':'ips'}">${esc(t)}</td></tr>`}).join('')}</tbody></table>`;
-  const n=plans.filter(x=>x[0]==='new'||x[0]==='upd').length;$('#ipBtn').disabled=!n;$('#ipBtn').textContent=n?`Apply tracking IDs (${n})`:'Nothing to apply'}
-$('#ipFile').addEventListener('change',async e=>{const f=e.target.files[0];ipData=null;renderIP();if(!f)return;
-  try{if(!S.pnames)await loadProducts(S.pv||'x');const r=await readIndiaPost(f,t=>$('#ipStat').textContent=t);ipData=r;
-    const pl=r.recs.map(ipPlan),c=k=>pl.filter(x=>x[0]===k).length;
-    $('#ipStat').innerHTML=`${r.recs.length} label${r.recs.length!==1?'s':''} read · <b class="ipu">${c('upd')} existing orders get tracking</b> · <b class="ipn">${c('new')} new orders</b>`+(c('done')?` · <b class="ipn">${c('done')} already done ✓</b>`:'')+(c('skip')?` · <b class="ips">${c('skip')} skipped</b>`:'');renderIP()}
-  catch(err){$('#ipStat').textContent='Could not read this PDF: '+errTxt(err)}});
-$('#ipForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!ipData)return;const b=$('#ipBtn');b.disabled=true;
-  const nz=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),use=ipData.recs.filter(r=>['new','upd'].includes(ipPlan(r)[0]));
-  try{b.textContent='Saving tracking IDs…';
-    const res=await api('addOrders',pin,use.map(r=>({orderId:r.orderId,awb:r.track,courier:IP,customer:r.customer,pin:r.pin,ckey:(r.customer||r.pin)?[nz(r.customer),nz(r.pin),''].join('|'):'',shipLevel:IP,items:r.items})));
+  const n=P.filter(x=>x[0]==='new'||x[0]==='upd').length;$('#lBtn').disabled=!n;$('#lBtn').textContent=n?`Add / update ${n} order${n>1?'s':''} with labels`:'Nothing to add'}
+$('#lPrev').addEventListener('change',e=>{const i=e.target.dataset.uawb;if(i!==undefined&&uData){uData.recs[+i].awb=e.target.value.replace(/\s+/g,'');renderUPrev()}});
+$('#lFile').addEventListener('change',async e=>{const fs=[...e.target.files];uData=null;renderUPrev();if(!fs.length)return;
+  try{if(!S.pnames)await loadProducts(S.pv||'x');const r=await readAnyLabels(fs,t=>$('#lStat').textContent=t);uData=r;
+    const P=r.recs.map(uPlan),c=k=>P.filter(x=>x[0]===k).length,plat=[...new Set(r.recs.map(x=>x.platform))].join(', ');
+    $('#lStat').innerHTML=`${r.recs.length} label${r.recs.length!==1?'s':''} read (${esc(plat)}) · <b class="ipn">${c('new')} new orders</b> · <b class="ipu">${c('upd')} existing orders get AWB</b>`+(c('done')?` · <b class="ipn">${c('done')} already done ✓</b>`:'')+(c('skip')?` · <b class="ips">${c('skip')} skipped</b>`:'')+(r.recs.some(x=>!x.awb&&x.orderId)?' · <b class="ips">some AWB not read — type them in the table</b>':'');renderUPrev()}
+  catch(err){$('#lStat').textContent='Could not read this PDF: '+errTxt(err)}});
+$('#lForm').addEventListener('submit',async e=>{e.preventDefault();if(!needOwner()||!uData)return;const b=$('#lBtn');b.disabled=true;
+  const nz=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''),use=uData.recs.filter(r=>['new','upd'].includes(uPlan(r)[0]));
+  try{b.textContent='Saving orders…';
+    const res=await api('addOrders',pin,use.map(r=>({orderId:r.orderId,awb:r.awb,courier:courierOf(r),customer:r.customer||'',pin:r.pin||'',city:r.city||'',state:r.state||'',shipLevel:r.shipLevel||r.platform,
+      ckey:(r.customer||r.pin)?[nz(r.customer),nz(r.pin),''].join('|'):'',items:r.items})));
     const ok=new Set((res.results||[]).filter(x=>x.action!=='skipped').map(x=>x.id)),skipped=(res.results||[]).filter(x=>x.action==='skipped');
-    b.textContent='Saving labels…';await lib('pdflib');const src=await PDFLib.PDFDocument.load(ipData.bytes);let n=0;
-    for(const r of use){if(!ok.has(r.orderId))continue;b.textContent=`Saving labels ${n+1}/${ok.size}…`;
-      try{const d=await PDFLib.PDFDocument.create(),[pg]=await d.copyPages(src,[r.page]);d.addPage(pg);const bytes=await d.save();await api('uploadLabel',pin,{orderId:r.orderId,data:u8b64(bytes)});lblCache.set(r.orderId,bytes);n++}catch(_){}}
-    toast(`${res.updated||0} orders got tracking · ${res.added} new orders · ${n} labels saved`);
-    $('#ipStat').innerHTML=`Done: <b class="ipu">${res.updated||0} tracking IDs added</b>, <b class="ipn">${res.added} new orders</b>, ${n} labels saved.`+(skipped.length?` <b class="ips">Skipped: ${skipped.map(x=>esc(x.id)+' ('+esc(x.reason)+')').join(', ')}</b>`:'')+' Workers: Handover → choose “India Post”.';
-    ipData=null;$('#ipFile').value='';renderIP();refresh(true)}
-  catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Apply tracking IDs'});
+    b.textContent='Saving labels…';await lib('pdflib');const srcs={};let n=0;
+    for(const r of use){if(!ok.has(r.orderId)||r.page<0)continue;b.textContent=`Saving labels ${n+1}/${ok.size}…`;
+      try{const src=srcs[r.doc]||(srcs[r.doc]=await PDFLib.PDFDocument.load(uData.docs[r.doc])),d=await PDFLib.PDFDocument.create();
+        if(r.box){const emb=await d.embedPage(src.getPage(r.page),r.box);d.addPage([emb.width,emb.height]).drawPage(emb,{x:0,y:0})}
+        else{const [pg]=await d.copyPages(src,[r.page]);d.addPage(pg)}
+        const bytes=await d.save();await api('uploadLabel',pin,{orderId:r.orderId,data:u8b64(bytes)});lblCache.set(r.orderId,bytes);n++}catch(_){}}
+    toast(`${res.added} new orders · ${res.updated||0} got AWB · ${n} labels saved`);
+    $('#lStat').innerHTML=`Done: <b class="ipn">${res.added} new orders</b>, <b class="ipu">${res.updated||0} existing orders got AWB</b>, ${n} labels saved.`+(skipped.length?` <b class="ips">Skipped: ${skipped.map(x=>esc(x.id)+' ('+esc(x.reason)+')').join(', ')}</b>`:'');
+    uData=null;$('#lFile').value='';renderUPrev();refresh(true)}
+  catch(err){toast(errTxt(err));b.disabled=false}b.textContent='Add orders with labels'});
 
 /* label download bar (Pack tab + Overview) */
 S.lsel=new Set();const lblCache=new Map();
